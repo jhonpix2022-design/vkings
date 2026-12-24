@@ -1,3 +1,5 @@
 Corpos, rostos, olhos, esqueleto e pesos derivam dos dados do MakeHuman
 (github.com/makehumancommunity/makehuman), liberados pelo projeto sob CC0 1.0.
 Texto da licença: https://creativecommons.org/publicdomain/zero/1.0/
+
+Peles do rosto e do corpo: texturas do MakeHuman (Data Collection AB, Joel Palmius, Jonas Hauquier), CC0 1.0, obtidas do pacote npm ara3d-data 1.4.0 e retrabalhadas para o jogo.
