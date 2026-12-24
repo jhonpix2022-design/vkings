@@ -1,0 +1,6 @@
+{
+  // Cloudflare: publica a pasta docs (o jogo) como site, sem programa nenhum
+  "name": "vkings",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./docs" }
+}
