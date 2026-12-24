@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Personagens de Hrafnvik</title>
+<meta name="claude:search" content="Visualizador dos 300 personagens do jogo viking Hrafnvik: ficha, situação do arquivo, animações por arma, equipamentos, níveis de detalhe e teste de multidões com medição de FPS. Também abre um GLB do computador para teste.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@700&display=swap">
+<style>
+:root{color-scheme:dark;--bone:#f3ead6;--dim:#b9ae99;--blood:#b3261e;--gold:#e2a93b;--bg:#12181d;--pan:#1a2228;--lin:#2d3840}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;height:100dvh;display:grid;grid-template-columns:300px minmax(0,1fr) 300px;background:var(--bg);color:var(--bone);font:500 16px/1.4 "Alegreya Sans",system-ui,sans-serif;overflow:hidden}
+aside{background:var(--pan);overflow:auto;padding:18px 16px}
+h1{font:700 40px/.95 "Grenze Gotisch",serif;margin:0 0 6px}h2{font-size:17px;margin:20px 0 8px;font-weight:800}
+p{margin:0 0 10px;color:var(--dim)}a{color:var(--gold)}
+button,select,input{font:inherit;color:var(--bone);background:var(--lin);border:0;min-height:44px;padding:0 13px}
+button{cursor:pointer;font-weight:700}.g3 button{padding:0 4px}button:hover{background:#3a4852}button[aria-pressed=true]{background:var(--gold);color:#1c1206}button.main{background:var(--blood)}button.main:hover{background:#cf3128}
+:focus-visible{outline:3px solid var(--gold);outline-offset:-3px}select,input[type=search]{width:100%}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+#lista{display:grid;gap:3px;margin-top:10px}#lista button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;text-align:left;align-items:center;font-weight:500;background:none;padding:4px 10px}#lista button:hover{background:var(--lin)}#lista button[aria-pressed=true]{background:var(--gold)}#lista small{font-size:13px;color:var(--dim)}#lista .ok small{color:#8fd694}#lista button[aria-pressed=true] small{color:#1c1206}
+#palco{position:relative}canvas{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#aviso{position:absolute;left:24px;right:24px;bottom:24px;max-width:560px;background:#0c1115ee;padding:16px 18px}#aviso strong{font-size:21px;display:block}#aviso p{margin:4px 0 0;color:var(--bone)}#aviso code{color:var(--gold);overflow-wrap:anywhere;font-size:15px}
+#perf{position:absolute;left:16px;top:16px;margin:0;padding:10px 14px;background:#0c1115dd;display:grid;grid-template-columns:auto auto;gap:2px 14px;font-size:14px;font-variant-numeric:tabular-nums;pointer-events:none}#perf dt{color:var(--dim)}#perf dd{margin:0;font-weight:700;text-align:right}
+label{display:block;margin-top:8px;font-size:14px;color:var(--dim)}.solta{outline:3px dashed var(--gold);outline-offset:-10px}
+#arq{padding:10px;width:100%}
+@media(max-width:900px){body{height:auto;overflow:auto;display:block}#palco{height:62dvh}aside{max-height:none}#lista{max-height:320px;overflow:auto}}
+</style>
+<script type="importmap">{"imports":{"three":"./lib/build/three.module.js","three/addons/":"./lib/jsm/"}}</script>
+</head>
+<body>
+<aside>
+  <h1>Personagens</h1>
+  <p id="total">Lendo o manifesto…</p>
+  <p><a href="index.html">Voltar ao jogo</a></p>
+  <select id="cat" aria-label="Categoria"></select>
+  <label for="busca">Buscar por nome</label><input type="search" id="busca">
+  <div id="lista"></div>
+</aside>
+<main id="palco"><canvas id="c"></canvas><dl id="perf"></dl><div id="aviso" role="status" hidden></div></main>
+<aside>
+  <h2 style="margin-top:0">Testar um GLB do computador</h2>
+  <p>Escolha ou arraste um arquivo para ver se o esqueleto é reconhecido. Ele não sai do seu computador.</p>
+  <input type="file" id="arq" accept=".glb" aria-label="Arquivo GLB">
+  <h2>Estilo de luta</h2><div class="g g3" id="estilos"></div>
+  <h2>Animação</h2><div class="g" id="acoes"></div>
+  <h2>Equipamento</h2><div id="equip"></div>
+  <h2>Nível de detalhe</h2><div class="g g3" id="lods"></div><p id="info"></p>
+  <h2>Multidão com este modelo</h2>
+  <div class="g"><button data-m="cidade" data-n="150">Cidade 150</button><button data-m="cidade" data-n="500">Cidade 500</button><button data-m="batalha" data-n="100">Batalha 200</button><button data-m="batalha" data-n="250">Batalha 500</button></div>
+  <button id="parar" class="main" style="width:100%;margin-top:6px" hidden>Voltar ao personagem</button>
+  <h2>Materiais PBR</h2><div class="g" id="mats"></div>
+</aside>
+<script type="module" src="chars/visualizador.js"></script>
+</body>
+</html>

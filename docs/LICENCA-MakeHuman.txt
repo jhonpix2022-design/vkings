@@ -1,0 +1,3 @@
+Corpos, rostos, olhos, esqueleto e pesos derivam dos dados do MakeHuman
+(github.com/makehumancommunity/makehuman), liberados pelo projeto sob CC0 1.0.
+Texto da licença: https://creativecommons.org/publicdomain/zero/1.0/

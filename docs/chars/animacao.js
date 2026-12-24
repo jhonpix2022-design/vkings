@@ -1,0 +1,87 @@
+// Animações humanoides: um único acervo serve a qualquer esqueleto reconhecido (retarget em tempo de carga, com cache).
+import * as THREE from 'three';
+import { mapear, DEDO, acaoDoNome } from './ossos.js';
+import { ACOES_VIDA, VIDA_UMA_VEZ, criarGestos } from './gestos.js';
+
+const M1 = '1H_Melee_Attack_', M2 = '2H_Melee_Attack_', RA = '2H_Ranged_';
+const COMUM = { parado: 'G_Parado', caminhada: 'G_Anda', corrida: 'G_Corre', defesa: 'Blocking', esquiva: 'Dodge_Forward', morte: 'Death_A', interacao: 'Interact', dano: 'Hit_A', ataque1: 'Unarmed_Melee_Attack_Kick', ataque2: 'Interact', ataque3: 'Throw', ...ACOES_VIDA };
+// Clipes do acervo base por estilo de luta. Arquivos em animacoes/<estilo>/<acao>.glb têm preferência.
+const ARMADO = { parado: 'G_ParadoArma', caminhada: 'G_AndaArma', corrida: 'G_CorreArma' };
+export const ESTILOS = {
+  desarmado: COMUM,
+  espada: { ...COMUM, ...ARMADO, ataque1: M1 + 'Slice_Diagonal', ataque2: M1 + 'Slice_Horizontal', ataque3: M1 + 'Stab' },
+  machado: { ...COMUM, ...ARMADO, ataque1: M1 + 'Chop', ataque2: M1 + 'Slice_Diagonal', ataque3: M2 + 'Chop' },
+  lanca: { ...COMUM, ...ARMADO, parado: 'G_ParadoLanca', ataque1: M2 + 'Stab', ataque2: M1 + 'Stab', ataque3: M2 + 'Slice', defesa: 'Block' },
+  arco: { ...COMUM, mira: 'G_ArcoMira', puxa: 'G_ArcoPuxa', ataque1: 'G_ArcoSolta', ataque2: RA + 'Shooting', ataque3: 'Unarmed_Melee_Attack_Kick', recarga: RA + 'Reload', esquiva: 'Dodge_Backward' },
+  cajado: { ...COMUM, ataque1: 'Spellcast_Shoot', ataque2: 'Spellcast_Raise', ataque3: 'Spellcast_Long' },
+};
+export const ACOES = ['parado', 'caminhada', 'corrida', 'ataque1', 'ataque2', 'ataque3', 'defesa', 'esquiva', 'morte', 'interacao', 'dano', 'mira', 'recarga'];
+export const UMA_VEZ = new Set(['puxa', 'ataque1', 'ataque2', 'ataque3', 'esquiva', 'morte', 'interacao', 'dano', 'recarga', ...VIDA_UMA_VEZ]);
+
+const BAIXO = new THREE.Vector3(0, -1, 0), Q = () => new THREE.Quaternion(), V = () => new THREE.Vector3();
+const PAR = [['upperArmL', 'lowerArmL'], ['lowerArmL', 'handL'], ['upperArmR', 'lowerArmR'], ['lowerArmR', 'handR'], ['upperLegL', 'lowerLegL'], ['lowerLegL', 'footL'], ['upperLegR', 'lowerLegR'], ['lowerLegR', 'footR']];
+const nosDe = (r) => { const l = []; r.traverse((o) => { if (!o.isMesh || o.isBone) l.push(o); }); return l; };
+
+// Pose de repouso de um esqueleto, no espaço da raiz e virada para +Z
+export class Rig {
+  constructor(raiz) {
+    this.raiz = raiz; const nos = nosDe(raiz); this.nos = nos; this.mapa = mapear(nos); this.canon = new Map([...this.mapa].map(([c, o]) => [o, c]));
+    const a = this.mapa.get('upperLegL') || this.mapa.get('upperArmL'), b = this.mapa.get('upperLegR') || this.mapa.get('upperArmR'); raiz.updateWorldMatrix(true, true); this.inv = raiz.matrixWorld.clone().invert();
+    const p = (o) => V().setFromMatrixPosition(o.matrixWorld).applyMatrix4(this.inv); const d = a && b ? p(a).sub(p(b)) : V().set(1, 0, 0); this.giro = Math.atan2(d.z, d.x);
+    const hq = this.mapa.get('hips'); this.paiQuadril = this.inv.clone(); if (hq) this.paiQuadril.multiply(hq.parent.matrixWorld); // guardado em repouso: não muda quando o personagem é posicionado
+    this.vira = Q().setFromAxisAngle(new THREE.Vector3(0, 1, 0), this.giro); this.local = new Map(); this.mundo = new Map(); this.pos = new Map();
+    const giraM = new THREE.Matrix4().makeRotationFromQuaternion(this.vira).multiply(this.inv), t = V(), s = V();
+    for (const o of nos) { this.local.set(o, o.quaternion.clone()); const q = Q(), m = giraM.clone().multiply(o.matrixWorld); m.decompose(t, q, s); this.mundo.set(o, q); this.pos.set(o, t.clone()); }
+    this.assinatura = [...this.mapa].map(([c, o]) => `${c}:${o.name}:${[...this.mundo.get(o).toArray(), ...this.pos.get(o).toArray()].map((n) => n.toFixed(3)).join()}`).join('|');
+  }
+}
+Rig.prototype.dedos = function (L) { // nós que definem o plano da mão, quando o modelo tem dedos
+  const mao = this.mapa.get('hand' + L); if (!mao) return null; let i = null, m = null; mao.traverse((o) => { if (!i && /index/i.test(o.name)) i = o; if (!m && /middle/i.test(o.name)) m = o; }); return i && m && this.pos.has(i) && this.pos.has(m) ? { mao: this.pos.get(mao), i: this.pos.get(i), m: this.pos.get(m) } : null;
+};
+Rig.prototype.palma = function (L, base) { // rotação que leva a mão em repouso para a pose em T com a palma para baixo, e o centro da empunhadura
+  const d = this.dedos(L); if (!d) return null; const X = base.pos.get(base.mapa.get('hand' + L)).clone().sub(base.pos.get(base.mapa.get('lowerArm' + L))).normalize(), quadro = (f, l) => { const a = f.clone().normalize(), b = l.clone().addScaledVector(a, -l.dot(a)).normalize(); return Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, b, a.clone().cross(b))); };
+  const f = d.m.clone().sub(d.mao), q = quadro(X, new THREE.Vector3(0, 0, 1)).multiply(quadro(f, d.i.clone().sub(d.m)).invert()), n = new THREE.Vector3(0, -1, 0).applyQuaternion(q.clone().invert()); return { q, eixo: X, centro: f.clone().multiplyScalar(0.86).addScaledVector(n, f.length() * 0.3) };
+};
+export function converter(clip, org, dst) { // reescreve o clipe do esqueleto org para o dst
+  const mx = new THREE.AnimationMixer(org.raiz), ac = mx.clipAction(clip); ac.setLoop(THREE.LoopOnce); ac.clampWhenFinished = true; ac.play();
+  const n = Math.max(2, Math.round(clip.duration * 30) + 1), tempos = new Float32Array(n), saida = new Map(), corr = new Map();
+  for (const [a, b] of PAR) { const x = [org, dst].map((r) => { const m = r.mapa.get(a), k = r.mapa.get(b); return m && k ? r.pos.get(k).clone().sub(r.pos.get(m)).normalize() : null; }); if (x[0] && x[1]) corr.set(a, Q().setFromUnitVectors(x[1], x[0])); } // pose em A vira pose em T
+  for (const s of ['L', 'R']) if (corr.has('lowerArm' + s)) corr.set('hand' + s, corr.get('lowerArm' + s));
+  for (const s of ['L', 'R']) { const p = dst.palma(s, org), b = corr.get('lowerArm' + s); if (!p || !b) continue; const e = p.eixo, d = p.q.clone().multiply(b.clone().invert()), k = d.x * e.x + d.y * e.y + d.z * e.z, tw = Q().set(e.x * k, e.y * k, e.z * k, d.w).normalize(); if (tw.w < 0) tw.set(-tw.x, -tw.y, -tw.z, -tw.w); corr.set('lowerArm' + s, Q().slerp(tw, 0.55).multiply(b)); corr.set('hand' + s, p.q); } // o antebraço absorve metade da torção
+  const pares = []; for (const o of dst.nos) { const c = dst.canon.get(o), f = c && org.mapa.get(c); if (f) { const q = org.mundo.get(f).clone().invert(), r = dst.mundo.get(o).clone(); if (corr.has(c)) r.premultiply(corr.get(c)); pares.push([o, f, q, r]); saida.set(o, new Float32Array(n * 4)); } }
+  const braco = new Map(); for (const l of ['L', 'R']) { const o = dst.mapa.get('upperArm' + l), f = dst.mapa.get('lowerArm' + l); if (o && f && dst.dedos(l)) braco.set(o, dst.pos.get(f).clone().sub(dst.pos.get(o)).normalize().applyQuaternion(dst.mundo.get(o).clone().invert())); } // proporção realista: braços mais junto ao corpo que nos bonecos do acervo
+  const alvo = new Map(pares.map((p) => [p[0], p])), hO = org.mapa.get('hips'), hD = dst.mapa.get('hips'), pH = new Float32Array(n * 3), esc = dst.pos.get(hD).y / Math.max(1e-4, org.pos.get(hO).y);
+  const paiInv = new THREE.Matrix4().makeRotationFromQuaternion(dst.vira).multiply(dst.paiQuadril).invert(), W = new Map(), t = V(), s = V(), q = Q(), m = new THREE.Matrix4(), g = new THREE.Matrix4().makeRotationFromQuaternion(org.vira);
+  for (let i = 0; i < n; i++) {
+    tempos[i] = Math.min(clip.duration, i / 30); mx.setTime(Math.min(tempos[i], clip.duration - 1e-4)); org.raiz.updateWorldMatrix(true, true); const inv = m.copy(g).multiply(org.raiz.matrixWorld.clone().invert()).clone();
+    for (const o of dst.nos) {
+      const P = W.get(o.parent), pai = P || (o === dst.raiz ? Q() : dst.mundo.get(o.parent) || Q()), a = alvo.get(o); let w;
+      if (a) { m.multiplyMatrices(inv, a[1].matrixWorld).decompose(t, q, s); w = q.clone().multiply(a[2]).multiply(a[3]); const br = braco.get(o); if (br) { t.copy(br).applyQuaternion(w); const el = Math.acos(THREE.MathUtils.clamp(-t.y, -1, 1)) * 57.3, k = THREE.MathUtils.smoothstep(el, 4, 24) * (1 - THREE.MathUtils.smoothstep(el, 45, 85)); if (k > 0) w.premultiply(Q().setFromAxisAngle(s.crossVectors(t, BAIXO).normalize(), k * 0.36)); } pai.clone().invert().multiply(w).normalize().toArray(saida.get(o), i * 4); } else w = o === dst.raiz ? dst.mundo.get(o).clone() : pai.clone().multiply(dst.local.get(o));
+      W.set(o, w);
+    }
+    m.multiplyMatrices(inv, hO.matrixWorld).decompose(t, q, s); t.sub(org.pos.get(hO)).multiplyScalar(esc).add(dst.pos.get(hD)).applyMatrix4(paiInv).toArray(pH, i * 3);
+  }
+  ac.stop(); mx.uncacheRoot(org.raiz);
+  for (const [o, q0] of org.local) o.quaternion.copy(q0);
+  const tr = [...saida].map(([o, v]) => new THREE.QuaternionKeyframeTrack(THREE.PropertyBinding.sanitizeNodeName(o.name) + '.quaternion', tempos, v)); tr.push(new THREE.VectorKeyframeTrack(THREE.PropertyBinding.sanitizeNodeName(hD.name) + '.position', tempos, pH));
+  return new THREE.AnimationClip(clip.name, clip.duration, tr).optimize();
+}
+// Fecha os dedos em volta do cabo da arma (modelos com dedos articulados)
+export function fecharMao(rig, lado, k = 1) {
+  const mao = rig.mapa.get('hand' + lado); if (!mao) return; const d = rig.dedos(lado), z = d ? d.i.clone().sub(d.m).normalize() : new THREE.Vector3(0, 0, 1);
+  mao.traverse((o) => { if (o === mao || !DEDO.test(o.name) || !rig.local.has(o)) return; const pol = /thumb/i.test(o.name), pai = rig.mundo.get(o.parent), r = Q().setFromAxisAngle(z, (lado === 'L' ? -1 : 1) * (pol ? 0.35 : 1.05) * k); o.quaternion.copy(rig.local.get(o)).premultiply(pai.clone().invert().multiply(r).multiply(pai)); });
+}
+
+export class Acervo {
+  constructor(ativos) { this.at = ativos; this.cache = new Map(); this.rigs = new Map(); }
+  async iniciar() { const u = this.at.man.animacaoBase; if (!u) return; const g = await this.at.pedir(u, 10); this.at.cache.get(u).fixo = true; this.base = { rig: new Rig(g.scene), clipes: new Map(g.animations.map((c) => [c.name, c])) }; criarGestos(this.base); }
+  async fonte(estilo, acao, proprios) { // ordem: clipe do próprio modelo > arquivo do estilo > arquivo comum > acervo base
+    if (proprios) { const g = await this.at.pedir(proprios, 5).catch(() => null), c = g?.animations.find((x) => acaoDoNome(x.name) === acao); if (c) return { clip: c, rig: this.rigDe(proprios, g) }; }
+    for (const u of [this.at.man.animacoes?.[`${estilo}/${acao}`], this.at.man.animacoes?.[`comum/${acao}`]]) if (u) { const g = await this.at.pedir(u, 5).catch(() => null); if (g?.animations[0]) return { clip: g.animations[0], rig: this.rigDe(u, g) }; }
+    return this.doBase((ESTILOS[estilo] || COMUM)[acao]);
+  }
+  doBase(nome) { const c = nome && this.base?.clipes.get(nome); return c ? { clip: c, rig: this.base.rig } : null; }
+  rigDe(u, g) { if (!this.rigs.has(u)) this.rigs.set(u, new Rig(g.scene)); return this.rigs.get(u); }
+  adaptar(f, rig) { const k = f.clip.uuid + rig.assinatura; let c = this.cache.get(k); if (!c) this.cache.set(k, c = converter(f.clip, f.rig, rig)); return c; } // esqueletos iguais compartilham o mesmo clipe
+  async clipe(rig, estilo, acao, proprios) { const f = await this.fonte(estilo, acao, proprios); return f && this.adaptar(f, rig); }
+}
