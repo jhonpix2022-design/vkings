@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: vkings-hrafnvik-sala
+    runtime: node
+    plan: free
+    region: virginia
+    rootDir: sala
+    buildCommand: npm install --omit=dev
+    startCommand: node servidor.mjs
+    healthCheckPath: /api/estado
+    envVars:
+      - key: ORIGENS
+        value: "*"
+      - key: SEM_CONTAS
+        value: "1"
+      - key: ECONOMIA
+        value: "1"
+      - key: MAX_JOGADORES
+        value: "100"
