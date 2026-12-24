@@ -2,7 +2,7 @@
 
 Jogo viking 3D no navegador, com outros jogadores ao vivo.
 
-**Jogar: https://jhonpix2022-design.github.io/vkings/**
+**Jogar: https://vkings.jhonpix2022.workers.dev/**
 
 - `docs/`: o jogo (GitHub Pages)
 - `sala/`: servidor que liga os jogadores (Render, configurado em `render.yaml`)
