@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 const M = { metalness: 1, roughness: 1, envMapIntensity: 1.25, side: 2 }, N = { metalness: 0, roughness: 1, side: 2 };
 // tipo -> parâmetros, repetição por metro e força do relevo
-const TIPOS = { metal: [M, 2, 0.3], malha: [M, 9, 1], couro: [N, 6, 0.6], madeira: [{ ...N, side: 0 }, 2, 0.5], tecido: [N, 9, 0.8], galao: [N, 12.5, 0.8], cilio: [{ ...N, transparent: true, depthWrite: false, envMapIntensity: 0.3 }, 1, 0], pelo: [N, 3, 1], pele: [{ metalness: 0, roughness: 1 }, 1, 1], olho: [{ metalness: 0, roughness: 0.12, envMapIntensity: 0.9 }, 1, 1], fio: [{ ...N, alphaTest: 0.3, alphaToCoverage: true, envMapIntensity: 0.5 }, 1, 1], escudo: [{ ...N, side: 0 }, 1, 0.8], fiocapa: [{ ...N, envMapIntensity: 0.7 }, 1, 1], cristal: [{ metalness: 0, roughness: 0.08, envMapIntensity: 1.6 }, 1, 1] };
-const PADRAO = { madeira: '#a77a4e' }, FIXO = { ouro: '#d9b25c', polido: '#dfe3e8', cru: '#d9cfbd', pintada: '#ffffff' };
+const TIPOS = { metal: [M, 2, 0.3], malha: [M, 9, 1], aco: [{ ...M, envMapIntensity: 1.05 }, 7, 1], couro: [N, 6, 0.6], madeira: [{ ...N, side: 0 }, 2, 0.5], tecido: [N, 9, 0.8], galao: [N, 12.5, 0.8], cilio: [{ ...N, transparent: true, depthWrite: false, envMapIntensity: 0.3 }, 1, 0], pelo: [N, 3, 1], pele: [{ metalness: 0, roughness: 1 }, 1, 1], olho: [{ metalness: 0, roughness: 0.12, envMapIntensity: 0.9 }, 1, 1], fio: [{ ...N, alphaTest: 0.3, alphaToCoverage: true, envMapIntensity: 0.5 }, 1, 1], escudo: [{ ...N, side: 0 }, 1, 0.8], fiocapa: [{ ...N, envMapIntensity: 0.7 }, 1, 1], cristal: [{ metalness: 0, roughness: 0.08, envMapIntensity: 1.6 }, 1, 1] };
+const PADRAO = { madeira: '#a77a4e', aco: '#c6cbd2' }, FIXO = { ouro: '#d9b25c', polido: '#dfe3e8', cru: '#d9cfbd', pintada: '#ffffff' };
 const PELE = new THREE.Color(0.56, 0.455, 0.385); // tom médio da pele sob o sol do jogo
-const LIB = /^PBR_(metal|malha|couro|madeira|tecido|galao|pelo)(?:_([a-z]+))?/i, PROPRIO = /^(pele_[a-z]+|olho_[a-z]+|escudo_\d|fiopelo|fiocapa|fio|cilios|cristal)$/;
+const LIB = /^PBR_(metal|malha|aco|couro|madeira|tecido|galao|pelo)(?:_([a-z]+))?/i, PROPRIO = /^(pele_[a-z]+|olho_[a-z]+|escudo_\d+|fiopelo|fiocapa|fio|cilios|cristal)$/;
 // Luz própria de cada superfície, encaixada nos shaders do Three.js
 const trocar = (s, a, b) => { if (!s.includes(a)) console.warn('shader: trecho ausente', a.slice(0, 40)); return s.replace(a, b); }, C = THREE.ShaderChunk;
 const LUZES = {
@@ -27,7 +27,8 @@ export class Materiais {
   biblioteca(tex, cor = '#ffffff', vc = false, sufixo = '') {
     const tipo = tex.split('_')[0], [op, rep, rel] = TIPOS[tipo] || TIPOS.tecido, semMapa = tipo === 'metal' ? 0.4 : 0.85;
     const m = this.guardar(`lib|${tex}|${cor}|${vc}|${sufixo}`, () => {
-      const m = new THREE.MeshStandardMaterial({ color: cor, vertexColors: vc, ...op }); m.name = 'PBR_' + tex; if (tipo === 'pele') m.color.multiply(PELE); m.normalScale.setScalar(sufixo === 'polido' ? 0.12 : rel); if (tipo === 'cristal') return m;
+      const m = new THREE.MeshStandardMaterial({ color: cor, vertexColors: vc, ...op }); m.name = 'PBR_' + tex; if (tipo === 'pele') m.color.multiply(PELE); if (tipo === 'fio' && cor !== '#ffffff') { const c = m.color; c.setRGB(c.r * 1.42, c.g * 1.10, c.b * 0.92); } // o loiro na sombra não pode virar verde
+      m.normalScale.setScalar(sufixo === 'polido' ? 0.12 : rel); if (tipo === 'cristal') return m;
       if (tipo === 'tecido') { const u = m.uDobras = { uDobN: { value: null }, uDobO: { value: null }, uDob: { value: 0 } }; this.mapas('dobras', 1).then((t) => { if (t?.normal && t.orm) { u.uDobN.value = t.normal; u.uDobO.value = t.orm; u.uDob.value = 0.75; } }); }
       this.mapas(tex, rep).then((t) => { if (!t) { m.roughness = semMapa; return; } m.map = t.basecolor || null; m.normalMap = t.normal || null; if (sufixo === 'polido') m.roughness = 0.3; else { m.roughnessMap = m.metalnessMap = m.aoMap = t.orm || null; if (!t.orm && tipo !== 'olho') m.roughness = semMapa; } m.needsUpdate = true; }); return m;
     });

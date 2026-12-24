@@ -1,4 +1,5 @@
 // Personagem modular: corpo + peças equipáveis no mesmo esqueleto, com 4 níveis de detalhe trocados pela distância.
+import { CORES_PECA } from './catalogo.js';
 import * as THREE from 'three';
 import { clone as clonar } from 'three/addons/utils/SkeletonUtils.js';
 import { Rig, fecharMao, UMA_VEZ } from './animacao.js';
@@ -32,9 +33,9 @@ export class Personagem {
   }
   anexar(modelo, n) {
     for (const [slot, p] of this.pecas) {
-      if (p.modelo !== modelo || this.malhas.some((m) => m.userData.slot === slot && m.userData.n === n)) continue; const g = modelo.g[n], cena = g.scene; cena.updateMatrixWorld(true);
+      if (p.modelo !== modelo || this.malhas.some((m) => m.userData.slot === slot && m.userData.n === n)) continue; const g = modelo.g[n], cena = g.scene, cor = CORES_PECA[p.nome] ? { ...this.ficha.cores, ...CORES_PECA[p.nome] } : this.ficha.cores; cena.updateMatrixWorld(true);
       cena.traverse((o) => {
-        if (!o.isMesh) return; const vc = !!o.geometry.attributes.color, mat = Array.isArray(o.material) ? o.material.map((m) => this.sis.mat.de(m, this.ficha.cores, vc)) : this.sis.mat.de(o.material, this.ficha.cores, vc); let m;
+        if (!o.isMesh) return; const vc = !!o.geometry.attributes.color, mat = Array.isArray(o.material) ? o.material.map((m) => this.sis.mat.de(m, cor, vc)) : this.sis.mat.de(o.material, cor, vc); let m;
         if (o.isSkinnedMesh) { m = new THREE.SkinnedMesh(o.geometry, mat); m.bind(this.esqueleto(o.skeleton), o.bindMatrix); this.corpo.add(m); }
         else { m = new THREE.Mesh(o.geometry, mat); let pai = o.parent; if (slot === 'corpo') { while (pai && !this.ossos.has(pai.name)) pai = pai.parent; const alvo = (pai && this.ossos.get(pai.name)) || this.corpo; m.applyMatrix4((pai || cena).matrixWorld.clone().invert().multiply(o.matrixWorld)); alvo.add(m); } else { m.applyMatrix4(o.matrixWorld); this.encaixe(slot).add(m); } }
         m.name = o.name; m.userData = { ...o.userData, n, slot }; m.frustumCulled = false; m.castShadow = n < 3 && !/cilios|olhos/.test(o.name); m.receiveShadow = true; m.visible = false; this.malhas.push(m);

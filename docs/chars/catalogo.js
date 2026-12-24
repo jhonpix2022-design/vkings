@@ -19,6 +19,30 @@ const NPC_M = ['tecido_05', 'tecido_06', 'tecido_01', 'pele_02', 'tecido_02'], N
 const p2 = (n) => String(n).padStart(2, '0');
 export const PECAS_MAO = { espada: ['mao_d/espada', 6], machado: ['mao_d/machado', 6], lanca: ['mao_d/lanca', 5], arco: ['mao_e/arco', 5], cajado: ['mao_d/cajado', 4] };
 
+const faixa = (n, a, b) => Array.from({ length: b - a + 1 }, (_, i) => `${n}_${p2(a + i)}`);
+// Peças que não saem na ficha de ninguém por sorteio: vendidas nas lojas, usadas pelas guardas. O gerador e os pacotes leem esta lista.
+export const EXTRAS = {
+  mao_d: [...faixa('espada', 7, 12), ...faixa('machado', 7, 14), ...faixa('faca', 1, 8), ...faixa('martelo', 1, 3)], mao_e: faixa('escudo', 7, 14), elmo: faixa('elmo', 7, 12), bracos: faixa('bracadeira', 6, 7), pes: faixa('bota', 5, 6), capa: faixa('capa', 5, 6),
+  torso: ['couro_04', 'couro_05', 'pele_03', 'pele_04', 'malha_04', 'placas_03', 'placas_04', 'placas_05', 'placas_06', 'lendario_04'],
+};
+// Cor própria de cada peça, igual em qualquer corpo. Sem linha aqui, vale a cor da ficha.
+export const CORES_PECA = {
+  couro_04: { tecido: '#4f5a34', couro: '#5d4328' }, couro_05: { tecido: '#3b4038', couro: '#6a4126' }, pele_03: { tecido: '#3a3f46', couro: '#4a3a2e', metal: '#a4a9b0' }, pele_04: { tecido: '#5a2a20', couro: '#4a3020' }, malha_04: { tecido: '#2f5238', couro: '#5c4024', metal: '#aeb3b8' },
+  placas_03: { tecido: '#3b5f7d', couro: '#4b4f58', metal: '#c4ccd6' }, placas_04: { tecido: '#4a1712', couro: '#2a2120', metal: '#8d8784' }, placas_05: { tecido: '#6d2a22', couro: '#4d2f1f', metal: '#b0b4ba' }, placas_06: { tecido: '#2f4f55', couro: '#5a3a22' }, lendario_04: { tecido: '#5a1c1c', couro: '#3a261a', metal: '#c8ccd2' },
+  capa_05: { tecido: '#c9d2da' }, capa_06: { tecido: '#5a1c1c' }, elmo_11: { metal: '#9b9896' }, elmo_12: { couro: '#6a4a2c' }, bota_05: { couro: '#3c2d22' }, bota_06: { couro: '#6b452a' }, bracadeira_06: { couro: '#2f2420', metal: '#8f8b88' }, bracadeira_07: { couro: '#4b4f58' },
+};
+// Uniformes: cada reino veste a sua guarda e o seu rei. Troca só as peças citadas.
+const Q = (torso, elmo, mao_d, mao_e, x = {}) => ({ torso, elmo, mao_d, mao_e, ...x });
+const TROCAS = {
+  'guerreiros-03': Q('placas_05', 'elmo_09', 'espada_11', 'escudo_07', { bracos: 'bracadeira_03', pes: 'bota_02' }), 'guerreiros-08': Q('placas_05', 'elmo_08', 'machado_06', 'escudo_07', { bracos: 'bracadeira_03' }), 'guerreiros-16': Q('malha_02', 'elmo_09', 'lanca_03', 'escudo_08', { pes: 'bota_02' }), 'guerreiras-02': Q('placas_05', 'elmo_03', 'espada_02', 'escudo_07', { bracos: 'bracadeira_01' }),
+  'guerreiros-05': Q('malha_04', 'elmo_03', 'espada_10', 'escudo_11', { pes: 'bota_02' }), 'guerreiras-04': Q('couro_05', 'elmo_12', 'lanca_02', 'escudo_11', { bracos: 'bracadeira_01' }), 'guerreiros-14': Q('pele_03', 'elmo_07', 'machado_07', 'escudo_13', { pes: 'bota_05' }),
+  'guerreiros-10': Q('placas_03', 'elmo_09', 'machado_09', 'escudo_10', { bracos: 'bracadeira_07', pes: 'bota_03' }), 'guerreiras-05': Q('placas_03', 'elmo_08', 'lanca_03', 'escudo_10', { bracos: 'bracadeira_07', pes: 'bota_03', capa: 'capa_05' }), 'guerreiros-20': Q('placas_03', 'elmo_02', 'espada_08', 'escudo_10', { bracos: 'bracadeira_07', pes: 'bota_03', capa: 'capa_05' }),
+  'guerreiros-01': Q('placas_04', 'elmo_11', 'machado_04', 'escudo_12', { bracos: 'bracadeira_06', pes: 'bota_05' }), 'guerreiras-08': Q('placas_04', 'elmo_05', 'espada_09', 'escudo_12', { bracos: 'bracadeira_06', pes: 'bota_05' }), 'guerreiros-07': Q('placas_02', 'elmo_11', 'martelo_02', 'escudo_12', { bracos: 'bracadeira_06', pes: 'bota_05' }),
+  'reis-01': { torso: 'lendario_04', capa: 'capa_06', mao_d: 'espada_05', pes: 'bota_06', bracos: 'bracadeira_05' }, 'reis-08': { torso: 'placas_03', capa: 'capa_05', mao_d: 'espada_08', bracos: 'bracadeira_07' }, 'reis-27': { torso: 'placas_04', capa: 'capa_06', mao_d: 'espada_09', bracos: 'bracadeira_06' },
+  'viloes-27': Q('couro_05', 'elmo_11', 'machado_05', 'escudo_09', { capa: 'capa_03' }), 'viloes-12': { mao_d: 'machado_02', torso: 'couro_04' }, 'viloes-17': { mao_d: 'espada_07', mao_e: 'escudo_08' }, 'viloes-26': { mao_d: 'machado_10' }, 'viloes-18': { torso: 'pele_04', mao_d: 'machado_08' }, 'viloes-21': { torso: 'pele_03', elmo: 'elmo_07', mao_d: 'faca_02' }, 'viloes-10': { torso: 'placas_04', mao_d: 'espada_09' },
+  'monstros-04': { mao_d: 'machado_10', mao_e: 'escudo_09' }, 'monstros-10': { mao_d: 'machado_12', mao_e: 'escudo_12' },
+};
+
 export const PERSONAGENS = Object.entries(CATEGORIAS).flatMap(([cat, C], ci) => C.nomes.map((nome, i) => {
   const k = i + 1, h = (n, sal) => (i * (sal * 2 + 1) + ci * 7 + sal * 3 + Math.floor(i / n)) % n, chance = (p, sal) => p && ((i * 37 + ci * 11 + sal * 17) % 100) / 100 < p;
   const f = C.fem === 'todas' || !!C.fem?.includes(k), sx = f ? 'f' : 'm', estilo = C.estilos[i % C.estilos.length], monstro = cat === 'monstros', npc = cat === 'npcs';
@@ -34,7 +58,7 @@ export const PERSONAGENS = Object.entries(CATEGORIAS).flatMap(([cat, C], ci) => 
   const gigante = monstro ? { troll: 2.7, jotun: 3.4, lobisomem: 2.1 }[corpo] : 0;
   return { id: `${cat}-${p2(k)}`, nome, categoria: cat, sexo: monstro ? '-' : sx, estilo, altura: +(gigante ? gigante + (i % 5) * 0.05 : C.altura[0] + (monstro ? (i % 4) * 0.06 : (C.altura[1] - C.altura[0]) * ((i * 7) % 30) / 29)).toFixed(2), pecas,
     cores: Object.fromEntries(Object.entries(CORES).map(([m, l], q) => [m, l[(i * (q + 2) + ci * 3 + Math.floor(i / l.length)) % l.length]])) };
-}));
+})).map((p) => (TROCAS[p.id] ? { ...p, pecas: { ...p.pecas, ...TROCAS[p.id] } } : p));
 export const POR_ID = new Map(PERSONAGENS.map((p) => [p.id, p]));
 // Quem aparece em cada papel do jogo. Enquanto o arquivo não existir, o papel usa o modelo atual.
 export const ELENCO = { jogador: 'herois-02', minion: 'monstros-01', warrior: 'monstros-04', jarl: 'monstros-10', vila: PERSONAGENS.filter((p) => p.categoria === 'npcs').map((p) => p.id) };

@@ -5,7 +5,7 @@ import { Draugr } from '../actors.js';
 import { Flechas } from './flechas.js'; import { Fauna, ESPECIE } from './fauna.js'; import { Frota, PIRATAS, CAPITAO } from './navio.js'; import { Reino, POVO } from './gente.js';
 import * as obras from '../cenario/obras.js';
 import { itensEstaleiro, ficha } from './estaleiro.js'; import { Lacos } from './lacos.js'; import { Oceano, MARINHO, PEIXE } from './oceano.js'; import { Pesca } from './pesca.js';
-import { Arsenal, FORJA, COURO, ITENS } from './arsenal.js'; import { Lendas } from './lenda.js'; import { Valhalla } from './valhalla.js'; import { Rua } from './rua.js'; import { Juntos } from './juntos.js';
+import { Arsenal, FORJA, COURO, ARMAZEM, FACAS, ABAS, ITENS, foto, compara } from './arsenal.js'; import { Lendas } from './lenda.js'; import { Valhalla } from './valhalla.js'; import { Rua } from './rua.js'; import { Juntos } from './juntos.js';
 const $ = (s) => document.querySelector(s), R = Math.random, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), rumo8 = (dx, dz) => ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'][Math.round(((Math.atan2(dx, -dz) * 57.3 + 360) % 360) / 45) % 8];
 export const BOLSA = { ouro: 25, flechas: 15, carne: 0, peles: {}, casco: 100, vela: 0, arcos: 0, aco: 0, feitos: { peles: 0, piratas: 0, feras: 0, mortos: 0 }, pedidos: {}, reino: null, navios: [], navio: -1, tripulacao: [], fama: {}, boatos: [], lembra: {}, tramas: {}, festa: null, estada: {}, rede: 0, peixes: {}, perdidos: {} };
 export const PAINEIS = ['loja', 'mapa', 'bando', 'mochila', 'herdeiro', 'amigos'];
@@ -19,7 +19,7 @@ const PEDIDO = {
 export class Mundo {
   constructor(G, { touch, hud, keep, body }) {
     Object.assign(this, { G, touch, hud, keep, body, casa: 'hrafnvik', baus: [], tFala: 0 }); G.mundo = this; G.flechas = new Flechas(G); this.flechaMao = G.flechas.avulsa(); this.mapaBase = null; this.povos = {};
-    $('#loja').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.i === 'sair') this.fechar(); else this.comprar(+b.dataset.i); });
+    $('#loja').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.i === 'sair') this.fechar(); else if (b.dataset.t) { this.abaLoja = b.dataset.t; this.montarLoja(); } else this.comprar(+b.dataset.i); });
     $('#mapa').addEventListener('click', () => this.fechar());
   }
   async preparar() { // tela de carregamento
@@ -46,27 +46,32 @@ export class Mundo {
     const b = this.bolsa, L = [], v = Math.round(Object.entries(b.peixes).reduce((s, [k, n]) => s + n * PEIXE[k].preco, 0) * (loja ? 1.25 : 1)); if (v) L.push({ nome: 'Vender os peixes', desc: Object.entries(b.peixes).filter(([, n]) => n).map(([k, n]) => `${n} ${n > 1 ? PEIXE[k].plural : PEIXE[k].nome}`).join(', '), ouro: v, f: () => { b.ouro += v; b.peixes = {}; } });
     if (!b.rede) L.push({ nome: 'Rede de pesca', desc: 'lance do barco, do píer ou da praia', ouro: -this.preco(20), f: () => { b.rede = 1; this.hud.toast('Rede de pesca', this.touch ? 'Pare o barco ou fique na beira da água e toque em Usar' : 'Pare o barco ou fique na beira da água e aperte E', 5); } }); L.push({ nome: 'Meia dúzia de arenques', desc: 'comida para a viagem', ouro: -this.preco(8), f: () => { b.peixes.arenque = (b.peixes.arenque || 0) + 6; } }); return L;
   }
-  peixe(n) { this.balcao(n, () => { const pl = this.G.pl, L = this.itensPesca(true); if (pl.hp < pl.maxHp - 1) L.unshift({ nome: 'Ensopado de peixe', desc: 'recupera toda a vida', ouro: -this.preco(5), f: () => { pl.hp = pl.maxHp; } }); return L; }); }
+  peixe(n) { this.balcao(n, () => { const pl = this.G.pl, L = this.itensPesca(true); if (pl.hp < pl.maxHp - 1) L.unshift({ nome: 'Ensopado de peixe', desc: 'recupera toda a vida', ouro: -this.preco(5), f: () => { pl.hp = pl.maxHp; } }); return [...L, ...this.G.arsenal.venda(FACAS)]; }); }
 
   // ---------- comércio e reis ----------
   preco(n) { return Math.max(1, Math.round(n * (this.G.lacos?.mult() || 1))); }
   navio(n, v) { this.balcao(n, () => itensEstaleiro(this, v.r.id, this.G.lacos.mult())); }
   pao(n) { this.balcao(n, () => { const b = this.bolsa, pl = this.G.pl, L = [], c = b.carne * 2; if (pl.hp < pl.maxHp - 1) L.push({ nome: 'Refeição quente', desc: 'recupera toda a vida', ouro: -this.preco(6), f: () => { pl.hp = pl.maxHp; } }); L.push({ nome: 'Provisões', desc: 'três porções para a viagem', ouro: -this.preco(8), f: () => { b.carne += 3; } }); if (b.carne > 3) L.push({ nome: 'Vender a carne', desc: `${b.carne} porções`, ouro: c, f: () => { b.ouro += c; b.carne = 0; } }); return L; }); }
-  pele(n) { this.balcao(n, () => { const b = this.bolsa, v = Math.round(this.precoPeles() * 1.2), L = []; if (v) L.push({ nome: 'Vender as peles', desc: `${this.nPeles} na bolsa. O curtidor paga mais que o mercador`, ouro: v, f: () => { b.ouro += v; b.peles = {}; } }); L.push(...this.G.arsenal.venda(COURO[this.casa]), ...this.G.arsenal.revenda().slice(0, 3)); return L; }); }
+  pele(n) { this.balcao(n, () => { const b = this.bolsa, v = Math.round(this.precoPeles() * 1.2), L = []; if (v) L.push({ nome: 'Vender as peles', desc: `${this.nPeles} na bolsa. O curtidor paga mais que o mercador`, ouro: v, f: () => { b.ouro += v; b.peles = {}; } }); L.push(...this.G.arsenal.venda(COURO[this.casa]), ...this.G.arsenal.revenda()); return L; }); }
   fio(n) { this.balcao(n, () => { const pl = this.G.pl, L = []; if (!(pl.fio > 100)) L.push({ nome: 'Afiar a lâmina', desc: 'golpes 15% mais fortes por 3 minutos', ouro: 0, livre: 'grátis', f: () => { pl.fio = 180; this.G.audio.clang(true); } }); L.push(...this.G.arsenal.venda(FORJA[this.casa]), ...this.G.arsenal.revenda()); return L; }); }
   ambulante(n) { this.G.rua.ambulante(n); }
   trapaca(n) { this.G.rua.trapaca(n); }
-  balcao(n, fonte) { this.fonte = fonte; this.vendedor = n; this.abrir('loja'); this.montarLoja(); }
+  balcao(n, fonte) { this.fonte = fonte; this.vendedor = n; this.abaLoja = 'Tudo'; this.abrir('loja'); this.montarLoja(); }
   comprouNavio(s, reino) { const f = ficha(s); this.hud.toast(s.nome, `${f.nome} de ${this.G.frota.reino(reino).nome}, à sua espera no píer`, 5); this.G.audio.horn(); this.G.lacos.comemorar('navio', reino); this.G.lacos.feito('navio'); }
   precoPeles() { const p = this.bolsa.peles; return Object.entries(p).reduce((s, [k, n]) => s + n * ((ESPECIE[k.replace('B', '')] || MARINHO[k]).preco * (k.endsWith('B') ? 1.8 : 1)), 0) | 0; }
   itens() {
     const b = this.bolsa, F = this.G.frota, N = F.navio, L = [], por = (nome, desc, ouro, f, ok = true) => L.push({ nome, desc, ouro: ouro < 0 ? -this.preco(-ouro) : ouro, f, ok }); const v = this.precoPeles(), c = b.carne * 2;
     if (v) por('Vender as peles', `${this.nPeles} na bolsa`, v, () => { b.ouro += v; b.peles = {}; }); if (b.carne > 3) por('Vender a carne', `${b.carne} porções`, c, () => { b.ouro += c; b.carne = 0; });
     por('12 flechas', `você tem ${b.flechas}`, -10, () => { b.flechas += 12; this.G.save.flechas = b.flechas; }); if (F.temNavio() && (N.casco < N.max - 1 || N.afundando)) por('Consertar o navio', `casco em ${Math.round(N.casco / N.max * 100)}%`, -Math.max(5, Math.round((N.max - N.casco) * 0.35)), () => { N.casco = N.max; });
-    if (b.arcos < 3) por('Arcos para a tripulação', 'cada salva faz mais estrago', -[60, 100, 150][b.arcos], () => { b.arcos++; this.G.save.arcos = b.arcos; }); L.push(...this.G.arsenal.venda(['machado', 'redondo', 'pele', 'viagem']), ...this.G.arsenal.revenda().slice(0, 3)); return L;
+    if (b.arcos < 3) por('Arcos para a tripulação', 'cada salva faz mais estrago', -[60, 100, 150][b.arcos], () => { b.arcos++; this.G.save.arcos = b.arcos; }); L.push(...this.G.arsenal.venda(ARMAZEM[this.casa] || ARMAZEM.hrafnvik), ...this.G.arsenal.revenda()); return L;
   }
   loja(n) { this.balcao(n, () => this.itens()); }
-  montarLoja() { const L = this.lista = this.fonte(), e = $('#loja'); e.querySelector('h2').textContent = this.vendedor.nome; e.querySelector('.ouro').textContent = `${this.bolsa.ouro} de ouro`; const u = e.querySelector('.itens'); u.textContent = ''; L.forEach((it, i) => { const b = document.createElement('button'), a = document.createElement('span'), s = document.createElement('small'), o = document.createElement('b'); a.textContent = it.nome; s.textContent = it.desc; o.textContent = it.livre || (it.ouro > 0 ? `+${it.ouro}` : `${-it.ouro}`); b.dataset.i = i; b.disabled = this.bolsa.ouro + it.ouro < 0; b.className = it.ouro > 0 ? 'vende' : ''; a.append(s); b.append(a, o); u.append(b); }); }
+  montarLoja() { // abas por tipo de peça, foto, comparação com o que está em uso
+    const L = this.lista = this.fonte(), e = $('#loja'), ar = this.G.arsenal, el = (t, x, c) => { const q = document.createElement(t); if (x !== undefined) q.textContent = x; if (c) q.className = c; return q; }; e.querySelector('h2').textContent = this.vendedor.nome; e.querySelector('.ouro').textContent = `${this.bolsa.ouro} de ouro`;
+    const tem = new Set(L.map((x) => x.aba || 'Outros')), A = L.filter((x) => x.item).length > 6 ? ['Tudo', ...ABAS.filter((x) => tem.has(x))] : [], t = e.querySelector('.abas'); if (!A.includes(this.abaLoja)) this.abaLoja = 'Tudo'; t.textContent = ''; t.hidden = !A.length; for (const x of A) { const q = el('button', x, x === this.abaLoja ? 'on' : ''); q.dataset.t = x; t.append(q); }
+    const u = e.querySelector('.itens'), topo = u.scrollTop; u.textContent = ''; const usa = new Set(this.bolsa.itens.map((x) => x.i)), veste = (d) => ar.usa(d.slot);
+    L.forEach((it, i) => { if (this.abaLoja !== 'Tudo' && (it.aba || 'Outros') !== this.abaLoja) return; const b = el('button', undefined, it.ouro > 0 ? 'vende' : ''), a = el('span', it.nome), d = ITENS[it.item], v = d && veste(d); if (d) b.append(foto(it.item)); a.append(el('small', it.desc)); if (d && it.ouro < 0) a.append(v?.id === d.id ? el('small', 'é a que você está usando', 'tem') : usa.has(d.id) ? el('small', 'já está no seu inventário', 'tem') : compara(d, v)); b.dataset.i = i; b.disabled = this.bolsa.ouro + it.ouro < 0; b.append(a, el('b', it.livre || (it.ouro > 0 ? `+${it.ouro}` : `${-it.ouro}`))); u.append(b); }); u.scrollTop = this.abaAntes === this.abaLoja ? topo : 0; this.abaAntes = this.abaLoja;
+  }
   comprar(i) { const it = this.lista[i], b = this.bolsa; if (!it || b.ouro + it.ouro < 0) return; if (it.ouro < 0) b.ouro += it.ouro; it.f(); this.G.audio.moeda(); this.vendedor.humor = 1; this.G.vila?.marcar(this.vendedor, 2); this.keep(); this.montarLoja(); }
   rei(n, vila) {
     if (this.G.lacos.reiEspecial(n, vila)) return; const { G } = this, r = vila.r.id, P = PEDIDO[r], b = this.bolsa, s = b.pedidos[r]; let t; if (!s) { b.pedidos[r] = { ini: b.feitos[P.chave] || 0 }; t = P.pede; } else if (s.feito) t = 'O trono está em dívida com você. Beba, descanse, volte ao mar.'; else { const q = b.feitos[P.chave] - s.ini; if (q >= P.meta) { s.feito = true; t = P.fim; } else t = `Ainda faltam ${P.meta - q}. Eu espero, mas não para sempre.`; } const d = vila.dizer(n, t, { prio: 5, gesto: 1, humor: 0.3 }); vila.papo && (vila.papo.ocupado = vila.t + d * 0.7);
