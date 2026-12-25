@@ -15,8 +15,8 @@ const tempo = { value: 0 };
 
 export class Lote { // todas as cópias distantes de um mesmo personagem
   constructor(cena, malhas, clipes, textura, max) { this.cena = cena; this.malhas = malhas; this.clipes = clipes; this.textura = textura; this.max = max; this.n = 0; this.m = new THREE.Matrix4(); }
-  static async criar(sis, cena, id, max = 600, nivel = 3, quadros = QUADROS) {
-    const p = await sis.criar(id, { nivel }); if (!p) return null; await Promise.all([...p.pecas.values()].map((x) => x.modelo.pedir(nivel, 4))); p.lod(nivel); await p.preparar(...quadros); await sis.mat.prontas(); p.raiz.updateMatrixWorld(true);
+  static async criar(sis, cena, id, max = 600, nivel = 3, quadros = QUADROS, livre = false) { // livre: escudo nas costas
+    const p = await sis.criar(id, { nivel }); if (!p) return null; await Promise.all([...p.pecas.values()].map((x) => x.modelo.pedir(nivel, 4))); p.lod(nivel); if (livre) p.recolher(true, true); await p.preparar(...quadros); await sis.mat.prontas(); p.raiz.updateMatrixWorld(true);
     const vis = p.malhas.filter((m) => m.visible), ossos = p.rig.nos, ix = new Map(ossos.map((o, i) => [o, i])), rep = ossos.map((o) => o.matrixWorld.clone().invert()), grupos = new Map(), v = new THREE.Vector3();
     for (const o of vis) { // junta todas as peças no espaço do personagem em repouso
       const g = new THREE.BufferGeometry(), a = o.geometry.attributes, n = a.position.count, P = new Float32Array(n * 3), NR = new Float32Array(n * 3), UV = new Float32Array(n * 2), C = new Float32Array(n * 3).fill(1), B = new Float32Array(n * 4), W = new Float32Array(n * 4), sk = o.isSkinnedMesh && o.skeleton;
@@ -78,7 +78,7 @@ export class Populacao {
     }
     for (const l of this.prontos.values()) l.enviar();
   }
-  async promover(n) { this.livres ||= new Map(); const pool = this.livres.get(n.id); let p = pool?.pop(); if (!p) p = await this.sis.criar(n.id, { nivel: 2 }).catch(() => null); if (!p) { n.vindo = false; return; } await p.preparar(n.clip); n.vindo = false; if (!this.npcs.includes(n) || n.d > this.perto * 1.2) { this.guardar(n.id, p); return; } p.raiz.scale.setScalar(n.esc); p.dito = null; this.cena.add(p.raiz); n.p = p; }
+  async promover(n) { this.livres ||= new Map(); const pool = this.livres.get(n.id); let p = pool?.pop(); if (!p) p = await this.sis.criar(n.id, { nivel: 2 }).catch(() => null); if (!p) { n.vindo = false; return; } this.vestiu?.(n, p); await p.preparar(n.clip); n.vindo = false; if (!this.npcs.includes(n) || n.d > this.perto * 1.2) { this.guardar(n.id, p); return; } p.raiz.scale.setScalar(n.esc); p.dito = null; this.cena.add(p.raiz); n.p = p; }
   rebaixar(n) { if (!n.p) return; const p = n.p; n.p = null; p.raiz.removeFromParent(); this.guardar(n.id, p); }
   guardar(id, p) { this.livres ||= new Map(); const l = this.livres.get(id) || this.livres.set(id, []).get(id); if (l.length < 8) { l.push(p); p.visivel = false; } else p.descartar(); }
   limpar() { this.npcs.forEach((n) => this.rebaixar(n)); this.npcs = []; for (const l of this.livres?.values() || []) l.forEach((p) => p.descartar()); this.livres?.clear(); for (const l of this.prontos.values()) l.descartar(); this.prontos.clear(); this.lotes.clear(); this.nLote = this.nDet = 0; }

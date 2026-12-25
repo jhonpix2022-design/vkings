@@ -15,6 +15,8 @@ export const ESTILOS = {
   arco: { ...COMUM, mira: 'G_ArcoMira', puxa: 'G_ArcoPuxa', ataque1: 'G_ArcoSolta', ataque2: RA + 'Shooting', ataque3: 'Unarmed_Melee_Attack_Kick', recarga: RA + 'Reload', esquiva: 'Dodge_Backward' },
   cajado: { ...COMUM, ataque1: 'Spellcast_Shoot', ataque2: 'Spellcast_Raise', ataque3: 'Spellcast_Long' },
 };
+const LIVRE = { parado: 'G_ParadoLivre', caminhada: 'G_AndaLivre', corrida: 'G_CorreLivre' }; // com o escudo nas costas
+for (const e of ['espada', 'machado', 'lanca']) ESTILOS[e + '_l'] = { ...ESTILOS[e], ...LIVRE, ...(e === 'lanca' ? { parado: 'G_ParadoLancaLivre' } : {}) };
 export const ACOES = ['parado', 'caminhada', 'corrida', 'ataque1', 'ataque2', 'ataque3', 'defesa', 'esquiva', 'morte', 'interacao', 'dano', 'mira', 'recarga'];
 export const UMA_VEZ = new Set(['puxa', 'ataque1', 'ataque2', 'ataque3', 'esquiva', 'morte', 'interacao', 'dano', 'recarga', ...VIDA_UMA_VEZ]);
 

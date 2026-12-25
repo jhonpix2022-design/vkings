@@ -1,5 +1,6 @@
 // Moradores com vida própria: rotina, ofício, conversa, memória, medo e lei. A multidão distante continua barata (multidao.js).
 import * as THREE from 'three';
+import { perigo, CALMA } from '../chars/alerta.js';
 import { Populacao, Lote, QUADROS } from '../chars/multidao.js';
 import { carregarRostos } from '../chars/vida.js';
 import { ferramenta } from '../cenario/oficios.js';
@@ -44,14 +45,14 @@ export class Vila extends Populacao {
     for (const [x, z, y] of [[-3.9, 135.6, 0], [4.3, 88.6, Math.PI]]) posto('guarda', x, z, y, ['parado', 'parado', 'ouve'], { guarda: true });
     if (U) this.montarCidade?.(U, posto, V, 'hrafnvik'); this.nomeReino = 'Hrafnvik';
     for (const p of P) { const q = this.altura(p.x, p.z); if (q < 0.2) p.dono = 'agua'; }
-    const X = U ? this.corteza?.() || {} : {}, nomes = [...new Set([...ids, ...GUARDAS, ...Object.keys(X)])].filter((i) => this.sis.corpoDe(i)); await carregarRostos(this.sis.at);
+    const X = U ? this.corteza?.() || {} : {}, nomes = [...new Set([...ids, ...GUARDAS, ...Object.keys(X)])].filter((i) => this.sis.corpoDe(i)); await carregarRostos(this.sis.at); this.guardas = new Set([...GUARDAS, ...Object.keys(X).filter((i) => X[i].guarda)]);
     await Promise.all(nomes.map((i) => this.lote(i, 3))); const sexo = new Set();
     for (const id of nomes) { const f = POR_ID.get(id), g = GUARDAS.includes(id), m = G.save.mem?.[id] || [0, 0, 0], n = this.novo(id, 0, 0, { nome: f.nome.split(' ').at(-1), nomeTodo: f.nome, guarda: g, trab: g ? 'guarda' : TRABALHO[id], sx: f.sexo, mem: m, hp: 100, fase: 'livre', passo: id.length + R() < 8.5 ? 'caminhada' : sort(['caminhada', 'caminhada3', 'caminhada']), ritmo: 1.15 + R() * 0.35, esc: 1, alvoV: new THREE.Vector3(), prazo: 0, sauda: -99, modo: 'vila', ...X[id] });
       if (g) { const w = POR_ID.get(id); n.nome = w.nome.split(' ')[0]; } else if (X[id]?.nome) n.nome = X[id].nome; else if (id === 'npcs-30') n.nome = 'Unnur'; n.v = 0; this.escolher(n, true); }
     // os clipes de cada tipo de corpo são convertidos agora, na tela de carregamento, e não no meio do jogo
-    for (const n of this.npcs) { const k = POR_ID.get(n.id).pecas.corpo + (n.guarda ? POR_ID.get(n.id).estilo : ''); if (sexo.has(k)) continue; sexo.add(k); const p = await this.sis.criar(n.id, { nivel: 2 }); for (const a of ACOES_VILA) await p.preparar(a); this.guardar(n.id, p); }
+    for (const n of this.npcs) { const k = POR_ID.get(n.id).pecas.corpo + (n.guarda ? POR_ID.get(n.id).estilo : ''); if (sexo.has(k)) continue; sexo.add(k); const p = await this.sis.criar(n.id, { nivel: 2 }); this.vestiu(n, p); for (const a of ACOES_VILA) await p.preparar(a); this.guardar(n.id, p); }
   }
-  lote(id, max) { if (!this.lotes.has(id)) this.lotes.set(id, Lote.criar(this.sis, this.cena, id, max, 2, [...QUADROS, 'sentado', 'varre', 'martela', 'racha', 'conversa1', 'ouve', 'danca', 'brinda']).then((l) => { if (l) this.prontos.set(id, l); return l; })); return this.lotes.get(id); }
+  lote(id, max) { if (!this.lotes.has(id)) this.lotes.set(id, Lote.criar(this.sis, this.cena, id, max, 2, [...QUADROS, 'sentado', 'varre', 'martela', 'racha', 'conversa1', 'ouve', 'danca', 'brinda'], !this.guardas?.has(id)).then((l) => { if (l) this.prontos.set(id, l); return l; })); return this.lotes.get(id); }
 
   // ---------- rotina ----------
   hora() { const t = this.G.hora || 0; return t < 1.2 ? 'Bom dia' : t < 2.4 ? 'Boa tarde' : 'Boa noite'; }
@@ -173,8 +174,11 @@ export class Vila extends Populacao {
     if (n.g) { if (n.clip !== n.g.clip || n.repete) { n.repete = false; n.clip = n.g.clip; n.ini = this.t; n.vel = n.g.vel; n.troca = true; } } else if (!this.som(n, c, d)) this.clip(n, c, vel);
   }
   som(n, c, d) { const s = n.posto?.som; if (n.fase === 'posto' && s && d < 32 && n.clip === c && !this.papo) { const T = s === 'forja' ? 1.5 : 1.6, f = ((this.t - n.ini) / T + (s === 'forja' ? 0.3 : 0.5)) % 1; if (f < (n.fAnt ?? 1)) { const g = 1 / (1 + d * d * 0.02); this.G.audio.oficio(s, g); if (s === 'forja' && d < 25) this.G.fx.spark(n.x + Math.sin(n.yaw) * 0.65, n.y + 0.85, n.z + Math.cos(n.yaw) * 0.65, 3); } n.fAnt = f; } return false; }
+  // ---------- escudo: guardas em punho; os outros nas costas até sentir perigo ----------
+  ameacado(n) { if (this.t < (n.vigiaT || 0)) return n.alerta; n.vigiaT = this.t + 0.3; const pl = this.G.pl; if (n.fase === 'foge' || n.fase === 'lei' || this.alarme > this.t || (this.crime.n && dist(n, pl.pos) < 20) || (n.sustoT || 0) - 4 > this.t || perigo(this.G, n.x, n.z, 15)) n.alertaAte = this.t + CALMA; return n.alerta = (n.alertaAte || 0) > this.t; }
+  vestiu(n, p) { p.recolher(!n.guarda && !this.ameacado(n), true); }
   mao(n) { // ferramenta na mão do personagem detalhado
-    const p = n.p; if (n.rei) { const s = /^sent/.test(n.clip); if (p.semArco !== s) { p.semArco = s; p.oculta = s ? new Set(['mao_d', 'mao_e']) : null; p.mostrar(); } } if (n.cacador) { const s = /^sent|colhe|conversa|cintura|aquece|ouve/.test(n.clip); if (p.semArco !== s) { p.semArco = s; p.oculta = s ? new Set(['mao_e']) : null; p.mostrar(); } if (p.dono !== n) { p.dono = n; } } const q = n.levando && n.fase === 'indo' ? { prop: 'caixa' } : n.fase === 'posto' ? n.quer : null, nome = q?.prop || q?.arma || '', bebe = nome !== 'caneca' || /bebe|brinda/.test(n.clip) || n.caneca; if (nome === 'caneca' && /bebe|brinda/.test(n.clip)) n.caneca = true; if (!nome) n.caneca = false; const quero = bebe ? nome : ''; if (p.naMao === quero) return; if (p.obj) { p.obj.removeFromParent(); p.obj = null; } if (p.temArma) { p.equipar('mao_d', null); p.temArma = false; } p.naMao = quero; if (!quero) return;
+    const p = n.p; if (p.recolher(!n.guarda && !this.ameacado(n))) p.dito = null; if (n.rei) { const s = /^sent/.test(n.clip); if (p.semArco !== s) { p.semArco = s; p.oculta = s ? new Set(['mao_d', 'mao_e']) : null; p.mostrar(); } } if (n.cacador) { const s = /^sent|colhe|conversa|cintura|aquece|ouve/.test(n.clip); if (p.semArco !== s) { p.semArco = s; p.oculta = s ? new Set(['mao_e']) : null; p.mostrar(); } if (p.dono !== n) { p.dono = n; } } const q = n.levando && n.fase === 'indo' ? { prop: 'caixa' } : n.fase === 'posto' ? n.quer : null, nome = q?.prop || q?.arma || '', bebe = nome !== 'caneca' || /bebe|brinda/.test(n.clip) || n.caneca; if (nome === 'caneca' && /bebe|brinda/.test(n.clip)) n.caneca = true; if (!nome) n.caneca = false; const quero = bebe ? nome : ''; if (p.naMao === quero) return; if (p.obj) { p.obj.removeFromParent(); p.obj = null; } if (p.temArma) { p.equipar('mao_d', null); p.temArma = false; } p.naMao = quero; if (!quero) return;
     if (q.arma) { p.temArma = true; p.equipar('mao_d', q.arma); return; } const o = p.obj = ferramenta(this.cen, quero); if (quero === 'caixa') o.position.set(0, -0.42, 0.42); if (quero === 'cesto') o.position.set(0, -0.2, 0.05); p.encaixe(PEGADA[quero]).add(o);
   }
   atualizar(dt, camera) {

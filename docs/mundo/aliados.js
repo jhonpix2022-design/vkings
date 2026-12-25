@@ -1,4 +1,5 @@
 // Quem anda e luta ao seu lado: segue em formação, escolhe inimigo, cai ferido e pode ser levantado. Quem não é levantado vai para Valhalla.
+import { perigo, CALMA } from '../chars/alerta.js';
 import { Anim, walk } from '../actors.js';
 import { heightAt, blocked, soloAt, lerp } from '../world.js';
 import * as L from '../vila/falas-lendas.js';
@@ -9,7 +10,7 @@ export const SANGRA = 26; // segundos caído antes de morrer
 export class Aliado {
   constructor(G, corpo, m, i) {
     Object.assign(this, { G, m, i, o: corpo.o, state: 'move', t: 0, cd: R(), rad: 0.42, alive: true, max: 110, tall: 1.9, falaT: 14 + R() * 30, alvo: null, vt: 0, yaw: 0 }); this.max = 105 + (G.lendas?.grau() || 0) * 12 + (m.lutas || 0) * 3; this.hp = this.max; this.pos = this.o.position; this.an = new Anim(this.o, corpo.clips); this.an.play('Idle'); G.scene.add(this.o); this.vir();
-    const p = this.o.userData.personagem; if (p && !p.pecas.has('mao_d')) p.equipar('mao_d', m.lado === 'vilao' ? 'machado_01' : 'espada_01');
+    const p = this.o.userData.personagem; if (p && !p.pecas.has('mao_d')) p.equipar('mao_d', m.lado === 'vilao' ? 'machado_01' : 'espada_01'); if (p) { p.recolher(true, true); this.an.livre = !!p.guardado; }
   }
   vir() { // aparece atrás de quem lidera
     const p = this.G.pl, [x, z] = LUGAR[this.i % 5], s = Math.sin(p.yaw), c = Math.cos(p.yaw); for (const k of [1, 0.6, 0.3, 0]) { const X = p.pos.x + (c * x + s * z) * k, Z = p.pos.z + (-s * x + c * z) * k, h = heightAt(X, Z); if (k && (blocked(X, h + 1, Z) || Math.abs(h - p.pos.y) > 2.5)) continue; this.pos.set(X, h, Z); break; } this.yaw = p.yaw;
@@ -22,8 +23,11 @@ export class Aliado {
   stagger() { this.state = 'dor'; this.t = 0; }
   levantar() { this.hp = this.max * 0.55; this.state = 'dor'; this.t = -0.7; this.an.play('Idle', { fade: 0.7 }); this.m.leal = Math.min(100, (this.m.leal ?? 60) + 12); this.G.fx.heal(this.pos.x, this.pos.y, this.pos.z); this.fala(L.BANDO.volta, 1); }
   escolher() { const { G } = this; let m = null, md = 17; for (const e of [...G.enemies, ...(G.fauna?.hostis() || [])]) { if (!e.alive || ['buried', 'rise', 'back'].includes(e.state) || (e.state === 'idle' && e.dist > 12)) continue; const n = G.bandoVivo.filter((a) => a !== this && a.alvo === e).length, d = dist(e.pos, this.pos) + n * 3; if (d < md && dist(e.pos, G.pl.pos) < 24) { md = d; m = e; } } if (m && !this.alvo && R() < 0.35) this.fala(L.BANDO.luta[this.m.lado]); this.alvo = m; }
+  vigiar(dt) { // o escudo sai das costas quando há perigo e volta quando tudo se acalma
+    const p = this.o.userData.personagem; if (!p) return; this.alertaT = (this.alertaT || 0) - dt; if (this.alvo?.alive || this.state === 'golpe' || this.state === 'dor') this.alertaT = CALMA; else if ((this.vigiaT = (this.vigiaT || 0) - dt) < 0) { this.vigiaT = 0.3; if (perigo(this.G, this.pos.x, this.pos.z, 15)) this.alertaT = CALMA; } if (this.state !== 'caido') p.recolher(this.alertaT <= 0); this.an.livre = !!p.guardado;
+  }
   atualizar(dt) {
-    const { G, pos } = this, pl = G.pl; this.t += dt; this.cd -= dt; if ((this.vt -= dt) < 0) { this.vt = 0.4 + R() * 0.3; if (this.state === 'move') this.escolher(); } let vx = 0, vz = 0, face = null; const dp = dist(pos, pl.pos);
+    const { G, pos } = this, pl = G.pl; this.t += dt; this.cd -= dt; this.vigiar(dt); if ((this.vt -= dt) < 0) { this.vt = 0.4 + R() * 0.3; if (this.state === 'move') this.escolher(); } let vx = 0, vz = 0, face = null; const dp = dist(pos, pl.pos);
     if (this.state === 'caido') { if (this.t > SANGRA) { this.alive = false; G.lendas.perdeuUm(this); } } else {
       if (dp > 32 && !this.alvo) this.vir(); const e = this.alvo; if (e && !e.alive) this.alvo = null;
       if (this.state === 'dor') { if (this.t > 0.45) this.state = 'move'; }

@@ -24,6 +24,12 @@ const LISTA = {
   G_Parado: ['', 5, (u) => ({ chest: [S(u) * 0.014 - 0.02, 0, 0] })],
   G_ParadoArma: ['', 4, (u) => ({ ...armado(0.25, 0), chest: [S(u) * 0.018 + 0.02, 0.08, 0] })],
   G_ParadoLanca: ['', 5, (u) => ({ chest: [S(u) * 0.014 - 0.02, 0, 0], ud: [-0.3, -0.9, 0.2], ad: [-0.1, 0.02, 1], ue: [0.32, -0.92, 0.1], ae: [-0.25, -0.3, 0.93], maoE: -1.45, maoD: 1.45 })],
+  // arma na mão direita, escudo nas costas: o braço esquerdo fica solto
+  G_ParadoLivre: ['', 4.4, (u) => { const { ud, ad, maoD } = armado(0.25, 0); return { ud, ad, maoD, chest: [S(u) * 0.016, 0.03, 0] }; }],
+  G_ParadoLancaLivre: ['', 5, (u) => ({ chest: [S(u) * 0.014 - 0.02, 0, 0], ud: [-0.3, -0.9, 0.2], ad: [-0.1, 0.02, 1], maoD: 1.45 })],
+  G_AndaLivre: ['', 1.0, (u) => { const { ue, ae } = balanco(u, 0.38, 0.32, -0.03), { ud, ad, maoD } = armado(u, 0.3); return { ...marcha(u, { A: 0.51, giro: 0.1 }), ue, ae, ud, ad, maoD, spine: [0.04, 0, 0] }; }],
+  G_CorreLivre: ['', 0.66, (u) => ({ ...marcha(u, { A: 0.6, duty: 0.36, alto: 0.34, h: 0.93, bob: -0.035, giro: 0.14, tras: 0.35, ponta: 0.9 }), ...balanco(u, 0.65, 1.35, -0.1), maoD: 1.3, spine: [0.17, 0, 0], neck: [-0.1, 0, 0] })],
+  G_DisparaLivre: ['', 0.6, (u) => ({ ...marcha(u, { A: 0.66, duty: 0.3, alto: 0.42, h: 0.92, bob: -0.045, giro: 0.17, tras: 0.45, ponta: 1.0 }), ...balanco(u, 0.95, 1.45, -0.05), maoD: 1.3, spine: [0.27, 0, 0], neck: [-0.18, 0, 0] })],
   G_Anda: ['', 1.04, (u) => ({ ...marcha(u), ...balanco(u, 0.36, 0.3, -0.03), spine: [0.03, 0, 0] })],
   G_Anda2: ['', 1.0, (u) => ({ ...marcha(u, { A: 0.47, abre: 0.02, giro: 0.13 }), ...balanco(u, 0.26, 0.42), spine: [0.01, 0, 0] })],
   G_Anda3: ['', 1.12, (u) => ({ ...marcha(u, { A: 0.43, alto: 0.03, h: 0.94, abre: 0.09, giro: 0.06, ponta: 0.45 }), ...balanco(u, 0.2, 0.4, 0.06), spine: [0.13, 0, S(u) * 0.03], neck: [0.06, 0, 0] })],

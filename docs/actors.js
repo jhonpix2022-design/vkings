@@ -5,6 +5,7 @@ import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODELS, TEXTURES } from './assets.js';
 import { tune, heightAt, collide, clamp, lerp, onda } from './world.js';
+import { perigo, CALMA } from './chars/alerta.js';
 
 const bytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer;
 const loadTex = (u) => new Promise((ok, no) => new THREE.TextureLoader().load(u, (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, no));
@@ -45,7 +46,7 @@ export async function loadModels(progress) {
 export class Anim {
   constructor(root, clips) { this.mx = new THREE.AnimationMixer(root); this.a = {}; for (const c of clips) this.a[c.name] = this.mx.clipAction(c); this.cur = null; }
   play(n, { fade = 0.18, once = false, speed = 1, restart = false } = {}) {
-    const a = this.a[n]; if (this.cur === a && !restart) { a.timeScale = speed; return a; }
+    if (this.livre && this.a[n + '_L']) n += '_L'; /* escudo nas costas */ const a = this.a[n]; if (this.cur === a && !restart) { a.timeScale = speed; return a; }
     const p = this.cur; a.reset(); a.timeScale = speed; a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once;
     a.setEffectiveWeight(1).play(); if (p && p !== a) p.crossFadeTo(a, fade, false); this.cur = a; return a;
   }
@@ -74,7 +75,7 @@ export class Player {
     this.pos = this.o.position; this.v = new THREE.Vector3(); this.yaw = Math.PI; this.o.rotation.y = this.yaw;
     this.axe = this.o.getObjectByName('1H_Axe'); this.base = { hp: 100, st: 100, dmg: 22 };
     Object.assign(this, { maxHp: 100, maxSt: 100, dmg: 22, hp: 100, st: 100, state: 'move', t: 0, inv: 0, combo: 0, buf: 0, ground: true, coyote: 0, stWait: 0, step: 0, blockT: 0 });
-    this.an.play('Idle');
+    this.o.userData.personagem?.recolher(true, true); this.an.livre = !!this.o.userData.personagem?.guardado; this.an.play('Idle');
   }
   get dead() { return this.state === 'dead'; }
   // ---------- arco e barco ----------
@@ -139,7 +140,10 @@ export class Player {
     return 'hit';
   }
   gesto(n, yaw) { const a = { acena: 'G_Acena', fora: 'G_Fora', calma: 'G_Calma', conversa1: 'G_Conversa1', brinda: 'G_Brinda' }[n]; if (this.state !== 'move' || !this.ground) return; this.yawG = yaw; this.state = 'gesto'; this.t = 0; if (this.an.a[a]) { this.an.play(a, { once: true, fade: 0.22, restart: true }); this.durG = Math.min(2.2, this.an.cur.getClip().duration); } else this.durG = 0.6; }
-  viver(dt) { // olhar e rosto do jogador
+  vigiar(dt) { // escudo nas costas enquanto está tudo calmo; aparece no braço ao bloquear, atacar ou sentir perigo
+    const p = this.o.userData.personagem, G = this.G; if (!p) return; this.alertaT = (this.alertaT || 0) - dt; if (['attack', 'block', 'hit'].includes(this.state)) this.alertaT = CALMA; else if ((this.vigiaT = (this.vigiaT || 0) - dt) < 0) { this.vigiaT = 0.25; if (G.mode !== 'title' && (G.vila?.crime?.n || perigo(G, this.pos.x, this.pos.z, 15))) this.alertaT = CALMA; } if (!this.dead) p.recolher(this.alertaT <= 0); this.an.livre = !!p.guardado;
+  }
+  viver(dt) { this.vigiar(dt); // olhar e rosto do jogador
     const pp = this.o.userData.personagem; if (!pp) return; const G = this.G, v = this.vida ||= pp.viver(), n = G.vila?.papo?.n || G.vila?.foco, e = [...G.enemies, ...(G.fauna?.hostis() || [])].filter((q) => q.alive && q.state !== 'buried' && q.dist < 9).sort((a, b) => a.dist - b.dist)[0], alvo = this.dead || this.state === 'dodge' ? null : e ? { x: e.pos.x, y: e.pos.y + e.tall * 0.8, z: e.pos.z } : n ? { x: n.x, y: n.y + 1.6, z: n.z } : null;
     if (alvo) v.alvo = alvo; else if (this.dead) v.alvo = null; else { const a = G.cam.yaw + Math.PI, d = turn(this.yaw, a, 1) - this.yaw, k = Math.abs(d) < 1.6 ? d : 0; v.alvo = { x: this.pos.x + Math.sin(this.yaw + k) * 9, y: this.pos.y + 1.6 - Math.sin(G.cam.pitch - 0.2) * 3, z: this.pos.z + Math.cos(this.yaw + k) * 9 }; }
     v.dorme = this.dead; v.humor = this.state === 'attack' || this.state === 'block' ? -1 : 0; v.grito = this.state === 'attack' ? 0.45 : this.state === 'hit' ? 0.6 : 0; v.modo = this.molhado ? null : this.dead ? 'chao' : this.ground && !['bordo', 'carona', 'nada', 'dodge'].includes(this.state) ? 'pe' : null; v.depois(dt, this.yaw, this.pos, true);
@@ -228,7 +232,7 @@ export class Draugr {
     this.mats = []; this.own = new Map(); this.copias = new Set(); this.vestir();
     this.eye ||= { emissive: new THREE.Color(), emissiveIntensity: 0, dispose() {} };
     if (kind === 'jarl') { if (!imp) this.mats.forEach((c) => c.color.set('#9fb4c9')); this.eye.emissive.set('#ff3a1a'); }
-    this.an = new Anim(this.o, imp ? imp.clips : m.sClips); if (buried) this.o.visible = false; else { this.an.play('Idle'); this.an.mx.update(Math.random() * 2); } G.scene.add(this.o);
+    this.an = new Anim(this.o, imp ? imp.clips : m.sClips); if (buried) this.o.visible = false; else { this.an.play('Idle'); this.an.mx.update(Math.random() * 2); this.o.userData.personagem?.recolher(true, true); } G.scene.add(this.o);
   }
   escolherAlvo(dt) { // quem enfrentar: o jogador ou alguém do bando dele
     const { G, pos } = this, L = G.alvos || G.bandoVivo; if (!L?.length || this.camp === 'mar' || this.camp === 'motim') return G.pl; if (this.alvo && this.alvo !== G.pl && (!this.alvo.alive || this.alvo.state === 'caido')) this.alvoT = 0; if ((this.alvoT = (this.alvoT || 0) - dt) > 0) return this.alvo || G.pl; this.alvoT = 0.8 + Math.random(); let m = G.pl, md = G.pl.dead ? 1e9 : Math.hypot(G.pl.pos.x - pos.x, G.pl.pos.z - pos.z) * 0.8; for (const a of L) if (a.alive && a.state !== 'caido') { const q = Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) + G.enemies.reduce((n, e) => n + (e !== this && e.alive && e.alvo === a ? 1.6 : 0), 0); if (q < md) { md = q; m = a; } } return this.alvo = m;
@@ -288,7 +292,7 @@ export class Draugr {
       this.kv.multiplyScalar(Math.exp(-dt * 7)); pos.y = lerp(pos.y, heightAt(pos.x, pos.z), 1 - Math.exp(-dt * 20));
       if (face !== null) this.yaw = turn(this.yaw, face, 1 - Math.exp(-dt * 8));
     }
-    this.o.rotation.y = this.yaw; const pp = this.o.userData.personagem, ch = pp && this.dist < 26 ? pp.chao : null; ch?.antes(); this.an.mx.update(dt); ch?.depois(dt, pos, this.yaw, !this.alive ? 'chao' : this.state !== 'rise' && !this.jump ? 'pe' : null);
+    this.o.rotation.y = this.yaw; const pp = this.o.userData.personagem; if (this.alive) pp?.recolher(this.state === 'idle'); const ch = pp && this.dist < 26 ? pp.chao : null; ch?.antes(); this.an.mx.update(dt); ch?.depois(dt, pos, this.yaw, !this.alive ? 'chao' : this.state !== 'rise' && !this.jump ? 'pe' : null);
   }
   strike(force) {
     const L = this.kind === 'jarl' ? ['1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop', ...(this.half ? ['2H_Melee_Attack_Spin'] : [])] : ['1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Diagonal'];

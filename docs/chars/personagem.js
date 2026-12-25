@@ -2,11 +2,14 @@
 import { CORES_PECA } from './catalogo.js';
 import * as THREE from 'three';
 import { clone as clonar } from 'three/addons/utils/SkeletonUtils.js';
-import { Rig, fecharMao, UMA_VEZ } from './animacao.js';
+import { Rig, fecharMao, UMA_VEZ, ESTILOS } from './animacao.js';
 import { POR_ID } from './catalogo.js';
 import { Vida } from './vida.js'; import { Chao } from './chao.js';
 export const ESCUDO = 0.72; // tamanho dos escudos em relação ao modelo original (92 cm): 66 cm de lado a lado
 const MENOR = new THREE.Matrix4().makeScale(ESCUDO, ESCUDO, 0.95);
+
+// onde o escudo repousa nas costas, em metros a partir do peito: levemente inclinado, com a face para trás
+const COSTAS = { p: new THREE.Vector3(0.02, 0.02, -0.145), q: new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, Math.PI, 0.35, 'YXZ')) }, NA_MAO = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
 
 export const SOCKET = { rosto: 'head', cabelo: 'head', barba: 'head', elmo: 'head', torso: 'chest', capa: 'chest', costas: 'chest', cintura: 'hips', bracos: 'lowerArmL', pernas: 'hips', pes: 'footL', mao_d: 'handR', mao_e: 'handL' };
 const ESCONDE = { rosto: /corpo_cabeca/i, torso: /corpo_torso/i, bracos: /corpo_bracos/i, pernas: /corpo_pernas/i, pes: /corpo_pes/i, elmo: /^$/ };
@@ -40,7 +43,7 @@ export class Personagem {
       cena.traverse((o) => {
         if (!o.isMesh) return; const vc = !!o.geometry.attributes.color, mat = Array.isArray(o.material) ? o.material.map((m) => this.sis.mat.de(m, cor, vc)) : this.sis.mat.de(o.material, cor, vc); let m;
         if (o.isSkinnedMesh) { m = new THREE.SkinnedMesh(o.geometry, mat); m.bind(this.esqueleto(o.skeleton), o.bindMatrix); this.corpo.add(m); }
-        else { m = new THREE.Mesh(o.geometry, mat); let pai = o.parent; if (slot === 'corpo') { while (pai && !this.ossos.has(pai.name)) pai = pai.parent; const alvo = (pai && this.ossos.get(pai.name)) || this.corpo; m.applyMatrix4((pai || cena).matrixWorld.clone().invert().multiply(o.matrixWorld)); alvo.add(m); } else { m.applyMatrix4(slot === 'mao_e' && p.nome.startsWith('escudo') ? MENOR.clone().multiply(o.matrixWorld) : o.matrixWorld); this.encaixe(slot).add(m); } }
+        else { m = new THREE.Mesh(o.geometry, mat); let pai = o.parent; if (slot === 'corpo') { while (pai && !this.ossos.has(pai.name)) pai = pai.parent; const alvo = (pai && this.ossos.get(pai.name)) || this.corpo; m.applyMatrix4((pai || cena).matrixWorld.clone().invert().multiply(o.matrixWorld)); alvo.add(m); } else { m.applyMatrix4(slot === 'mao_e' && p.nome.startsWith('escudo') ? MENOR.clone().multiply(o.matrixWorld) : o.matrixWorld); (slot === 'mao_e' && p.nome.startsWith('escudo') ? this.alca() : this.encaixe(slot)).add(m); } }
         m.name = o.name; m.userData = { ...o.userData, n, slot }; m.frustumCulled = false; m.castShadow = n < 3 && !/cilios|olhos/.test(o.name); m.receiveShadow = true; m.visible = false; this.malhas.push(m);
       });
     }
@@ -56,11 +59,20 @@ export class Personagem {
     } else s.quaternion.copy(q);
     s.scale.setScalar(mr / me); osso.add(s); return s;
   }
+  alca() { // suporte que leva o escudo entre a mão e as costas
+    if (this.sup) return this.sup; const s = this.sup = new THREE.Group(); s.name = 'suporte_escudo'; this.lugares = [this.encaixe('mao_e'), this.encaixe('costas_e')]; this.lugares[this.guardado ? 1 : 0].add(s); this.supT = 1; this.supPos(1); return s;
+  }
+  supAlvo(v, p) { v.copy(p); if (this.guardado) { if (this.pecas.has('capa')) v.z -= 0.05; v.multiplyScalar(this.altura / 1.8); } } // por cima da capa
+  supPos(k) { const s = this.sup, A = this.guardado ? COSTAS : NA_MAO; if (k >= 1) { this.supAlvo(s.position, A.p); s.quaternion.copy(A.q); s.scale.setScalar(1); return; } const e = k * k * (3 - 2 * k), t = this.supV ||= new THREE.Vector3(); this.supAlvo(t, A.p); s.position.lerpVectors(this.supDe.p, t, e); if (this.guardado) s.position.x += Math.sin(k * Math.PI) * 0.16; s.quaternion.slerpQuaternions(this.supDe.q, A.q, e); s.scale.setScalar(1); }
+  recolher(sim, ja) { // escudo nas costas (sim) ou em punho; ja: sem o movimento. Quem leva arco não muda
+    sim = !!sim && !/^arco/.test(this.pecas.get('mao_e')?.nome || ''); if (!!this.guardado === sim) return false; this.guardado = sim; const e = this.estilo.replace(/_l$/, ''); this.estilo = sim && ESTILOS[e + '_l'] ? e + '_l' : e; fecharMao(this.rig, 'L', sim || !this.pecas.has('mao_e') ? 0.34 : 1);
+    const s = this.sup; if (s) { const alvo = this.lugares[sim ? 1 : 0]; if (ja || !this.visivel) { alvo.add(s); this.supT = 1; this.supPos(1); } else { alvo.attach(s); this.supDe = { p: s.position.clone(), q: s.quaternion.clone() }; this.supT = 0; } } return true;
+  }
   async equipar(slot, nome) { // nome null desequipa. O nível atual entra primeiro, os outros vêm sob demanda
     const v = (this.versao ||= {}); const t = v[slot] = (v[slot] || 0) + 1; const mod = nome ? this.sis.modelo('peca', slot, nome, this.ficha.pecas?.corpo) : null; if (nome && !mod) return false;
     if (mod) { try { await mod.pedir(Math.max(0, this.nivel), 4); } catch { return false; } } if (v[slot] !== t || this.morto) return false;
-    this.tirar(slot); if (mod) { this.pecas.set(slot, { modelo: mod, nome }); mod.entrar(this); mod.g.forEach((g, n) => g && this.anexar(mod, n)); if (slot === 'mao_d') fecharMao(this.rig, 'R'); if (slot === 'mao_e') fecharMao(this.rig, 'L'); } else if (slot.startsWith('mao')) fecharMao(this.rig, slot === 'mao_d' ? 'R' : 'L', 0.34);
-    this.mostrar(); return true;
+    this.tirar(slot); if (mod) { this.pecas.set(slot, { modelo: mod, nome }); mod.entrar(this); mod.g.forEach((g, n) => g && this.anexar(mod, n)); if (slot === 'mao_d') fecharMao(this.rig, 'R'); if (slot === 'mao_e') { if (this.guardado && nome.startsWith('arco')) this.recolher(false, true); fecharMao(this.rig, 'L', this.guardado ? 0.34 : 1); } } else if (slot.startsWith('mao')) fecharMao(this.rig, slot === 'mao_d' ? 'R' : 'L', 0.34);
+    if (slot === 'capa' && this.sup && this.supT >= 1) this.supPos(1); this.mostrar(); return true;
   }
   tirar(slot) { const p = this.pecas.get(slot); if (!p || slot === 'corpo') return; this.pecas.delete(slot); this.malhas = this.malhas.filter((m) => m.userData.slot !== slot || (m.removeFromParent(), false)); if (![...this.pecas.values()].some((x) => x.modelo === p.modelo)) p.modelo.sair(this); }
   lod(n) { if (n === this.nivel) return; this.nivel = n; for (const p of this.pecas.values()) p.modelo.pedir(n, 3 - n).catch(() => {}); this.mostrar(); }
@@ -77,7 +89,7 @@ export class Personagem {
     if (this.atual === a && repetir) { a.timeScale = vel; return a; } const p = this.atual; a.reset().setLoop(repetir ? THREE.LoopRepeat : THREE.LoopOnce); a.clampWhenFinished = !repetir; a.timeScale = vel; a.setEffectiveWeight(1).play(); if (p && p !== a) p.crossFadeTo(a, fade, false); this.atual = a; return a;
   }
   atualizar(dt, dist, vies = 1) { // troca de LOD com folga de 12% (evita piscar) e animação menos frequente ao longe
-    const d = dist / vies / Math.max(1, this.altura / 1.8); let n = 0; while (n < 3 && d > DIST[n] * (this.nivel > n ? 0.88 : 1)) n++; this.lod(n); if (this.externo) return;
+    const d = dist / vies / Math.max(1, this.altura / 1.8); let n = 0; while (n < 3 && d > DIST[n] * (this.nivel > n ? 0.88 : 1)) n++; this.lod(n); if (this.supT < 1) { this.supT = Math.min(1, this.supT + dt / 0.32); this.supPos(this.supT); } if (this.externo) return;
     this.resto += dt; if (!this.visivel) return; const cada = [1, 1, 2, 4][n]; if (++this.salto % cada) return; this.vida?.antes(); this.mx.update(this.resto); if (this.vida && n < 3) { this.vida.modo = n < 2 && !SENTA.test(this.querer) ? 'pe' : null; this.vida.depois(this.resto, this.raiz.rotation.y, this.raiz.position, dist < 9); } this.resto = 0;
   }
   descartar() { this.morto = true; this.mx.stopAllAction(); for (const p of new Set([...this.pecas.values()].map((x) => x.modelo))) p.sair(this); for (const s of this.esqs.values()) s.dispose(); this.raiz.removeFromParent(); this.sis.vivos.delete(this); }
