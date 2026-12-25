@@ -18,7 +18,7 @@ export class Flechas {
   atualizar(dt) {
     const { G } = this, pl = G.pl; this.l = this.l.filter((f) => { f.t += dt; return f.t < (f.presa ? 14 : 7) && !f.fim; }); let n = 0;
     for (const f of this.l) {
-      if (f.presa) { if (f.navio) f.navio.o.localToWorld(f.p.copy(f.loc)); }
+      if (f.presa) { if (f.navio?.sumiu) { f.fim = true; continue; } if (f.navio) f.navio.o.localToWorld(f.p.copy(f.loc)); }
       else {
         f.a.copy(f.p); f.v.y -= PESO * dt; f.p.addScaledVector(f.v, dt); const passos = Math.max(1, Math.ceil(f.v.length() * dt / 0.45));
         for (let i = 1; i <= passos && !f.presa && !f.fim; i++) { d.lerpVectors(f.a, f.p, i / passos); this.testar(f, d, pl); }
@@ -30,12 +30,13 @@ export class Flechas {
   }
   fincar(f, p, navio) { f.presa = true; f.t = 0; f.p.copy(p); f.rumo = f.v.clone().normalize(); if (navio) { f.navio = navio; f.loc = navio.o.worldToLocal(p.clone()); f.rumo.applyQuaternion(navio.o.quaternion.clone().invert()); f.qi = new THREE.Quaternion(); } }
   testar(f, p, pl) {
-    const { G } = this, eu = f.dono === 'eu';
-    if (f.dono !== 'pirata') {
+    const { G } = this, eu = f.dono === 'eu', cena = f.dono === 'cena'; // cena: flecha da luta de outra pessoa, só para ver
+    if (cena) { /* não fere ninguém aqui */ } else if (f.dono !== 'pirata') {
       for (const l of [G.fauna?.lista, G.oceano?.lista]) if (l) for (const b of l) if (b.alive && Math.abs(b.pos.x - p.x) < b.E.comp + 1.5 && Math.abs(b.pos.z - p.z) < b.E.comp + 1.5 && b.atinge(p)) { f.fim = true; b.hurt(f.dano * (b.cabeca(p) ? 1.8 : 1), true, f.dono); G.audio.flecha(); return; }
       if (eu) for (const e of G.enemies) if (e.alive && e.state !== 'buried' && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < e.rad + 0.12 && p.y > e.pos.y && p.y < e.pos.y + e.tall) { f.fim = true; e.hurt(f.dano * (p.y > e.pos.y + e.tall * 0.78 ? 1.6 : 1), f.dano > 40); G.audio.flecha(); return; }
     } else if (!pl.dead && Math.hypot(pl.pos.x - p.x, pl.pos.z - p.z) < 0.45 && p.y > pl.pos.y && p.y < pl.pos.y + 1.85) { f.fim = true; pl.hurt(f.dano, { pos: { x: p.x - f.v.x, y: p.y, z: p.z - f.v.z }, tall: 1.9, stagger() {} }, false); return; }
-    for (const s of G.frota?.todos || []) if (s !== f.de && s.dentro(p)) { this.fincar(f, p, s); G.frota.flechada(s, f); return; }
+    for (const s of G.frota?.todos || []) if (s !== f.de && s.dentro(p)) { this.fincar(f, p, s); if (!cena) G.frota.flechada(s, f); return; }
+    for (const s of G.juntos?.cascos() || []) if (s !== f.de && s.dentro(p)) { this.fincar(f, p, s); G.audio.flecha(); if (s.cor === 'pirata' && !cena && f.dono !== 'pirata') G.juntos.avariar(s, 4 * (1 + (G.save.arcos || 0) * 0.3) * (G.frota.navio.arco || 1)); return; }
     const h = soloAt(p.x, p.z); if (h < 0 && p.y < onda(p.x, p.z)) { if (!f.molhou) { f.molhou = true; f.fogo = false; G.fx.splash(p.x, p.y, p.z); } if (p.y < onda(p.x, p.z) - 0.9) f.fim = true; return; }
     if (p.y < h || tronco(p.x, p.y, p.z)) { this.fincar(f, p); if (Math.hypot(pl.pos.x - p.x, pl.pos.z - p.z) < 40) G.audio.flecha(); }
   }

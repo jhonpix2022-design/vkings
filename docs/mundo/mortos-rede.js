@@ -3,6 +3,7 @@
 import { POR_ID } from '../chars/catalogo.js';
 const num = (v, a, b, p = 0) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : p), txt = (s, n) => (typeof s === 'string' ? s.replace(/[\p{C}]/gu, '').trim().slice(0, n) : ''), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), r2 = (v) => Math.round(v * 100) / 100, CHAVE = /^c[0-9a-f]{12}$/;
 export const novaChave = () => 'c' + [...crypto.getRandomValues(new Uint8Array(6))].map((b) => b.toString(16).padStart(2, '0')).join('');
+export const etiqueta = () => 'h' + [...crypto.getRandomValues(new Uint8Array(4))].map((b) => b.toString(16).padStart(2, '0')).join(''); // com etiqueta, a luta aparece para quem está perto
 export const sorte = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return h >>> 0; }; // o mesmo texto dá o mesmo número em qualquer máquina
 export const dado = (s) => { let a = sorte(s); return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
 const seg = () => performance.now() / 1000;
