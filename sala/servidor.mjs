@@ -61,14 +61,31 @@ async function arquivo(q, r, url) {
 // ---------- a sala: quem está jogando ----------
 const CAMPOS = new Set(['v', 'n', 'e', 'p', 'a', 'h', 'r', 'g', 'b', 'l', 'c', 'q', 'k', 'w', 'z', 'o']), jogadores = new Map(), mundos = new Map(), PERTO = 220;
 const lugar = (s) => (Array.isArray(s.p) && Number.isFinite(s.p[0]) && Number.isFinite(s.p[2]) ? s.p : null), junta = (a, b) => { for (const k in b) a[k] = b[k]; return a; };
+// ---------- corpos e covas: a mesma lista para todos do mundo (fica na memória; se o servidor reinicia, quem está jogando conta de novo) ----------
+const terras = new Map(), CORPOS = 40, COVAS = 60, APODRECE = 5400, numero = (v, a, b) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : 0), texto = (v, n) => (typeof v === 'string' ? v.replace(/[\p{C}]/gu, '').trim().slice(0, n) : '');
+function morto(r) { // só passa o que o jogo conhece, no tamanho certo
+  if (!r || typeof r !== 'object' || !/^c[0-9a-f]{12}$/.test(r.k) || !/^[a-z]{3,16}$/.test(r.r)) return null; const o = { k: r.k, nome: texto(r.nome, 24) || 'Viking', sx: r.sx === 'f' ? 'f' : 'm', r: r.r, x: numero(r.x, -4000, 4000), z: numero(r.z, -4000, 4000), yaw: numero(r.yaw, -7, 7), pa: numero(r.pa, 0, 2) | 0, em: Date.now() - numero(r.i, 0, 1e9) * 1000 }; if (r.an) o.an = 1;
+  if (r.t) { o.t = 1; if (r.l) o.l = 1; const q = texto(r.q, 18); if (q) o.q = q; return o; } if (Date.now() - o.em > APODRECE * 1000) return null;
+  if (o.an) { const lim = (v, re) => Object.fromEntries(Object.entries(v && typeof v === 'object' ? v : {}).filter(([k, x]) => /^[a-z_]{2,14}$/.test(k) && typeof x === 'string' && re.test(x)).slice(0, 20)); o.id = 'eu-' + r.k; o.ap = { pecas: lim(r.ap?.pecas, /^[\w-]{1,40}$/), cores: lim(r.ap?.cores, /^#[0-9a-f]{3,8}$/i) }; } else { if (typeof r.id !== 'string' || !/^[a-z]{3,20}-\d{2,3}$/.test(r.id)) return null; o.id = r.id; }
+  o.f = numero(r.f, 0, 9000); if (r.b) o.b = 1; if (r.u) o.u = 1; return o;
+}
+const conta1 = ({ em, ...r }) => ({ ...r, i: Math.round((Date.now() - em) / 1000) }), espalhar = (M, v, menos) => { const s = JSON.stringify(v); for (const o of M?.values() || []) if (o !== menos && o.ws.readyState === 1 && o.ws.bufferedAmount < 1 << 17) o.ws.send(s); };
+function dosMortos(j, M, m) {
+  const T = terras.get(j.mundo); if (!T) return; const t = Date.now(); j.cotaM = Math.min(130, (j.cotaM ?? 130) + (t - (j.tM || t)) * 0.0005); j.tM = t;
+  if (Array.isArray(m.cj)) { if (--j.cotaM >= 0 && T.has(m.cj[0]) && !T.get(m.cj[0]).t) espalhar(M, { cj: [m.cj[0], numero(m.cj[1], -4000, 4000), numero(m.cj[2], -4000, 4000)], de: j.id }, j); return; }
+  const novos = [], volta = [], fora = []; for (const q of m.mt.slice(0, 20)) { if (--j.cotaM < 0) break; const r = morto(q); if (!r) continue; const v = T.get(r.k); if (v && (v.t || !r.t)) { if (v.t) volta.push(conta1(v)); continue; } T.delete(r.k); T.set(r.k, r); novos.push(conta1(r)); } // quem enterrou primeiro vale
+  for (const [cova, max] of [[false, CORPOS], [true, COVAS]]) { const L = [...T.values()].filter((r) => !!r.t === cova).sort((a, b) => a.em - b.em); for (const r of L.slice(0, Math.max(0, L.length - max))) { T.delete(r.k); fora.push(r.k); } }
+  if (novos.length) espalhar(M, { mt: novos }, j); if (volta.length) j.ws.send(JSON.stringify({ mt: volta })); if (fora.length) espalhar(M, { mf: fora });
+}
+setInterval(() => { const t = Date.now(); for (const [k, T] of terras) { const M = mundos.get(k), fora = []; for (const r of T.values()) if (!r.t && t - r.em > APODRECE * 1000) { T.delete(r.k); fora.push(r.k); } if (fora.length) espalhar(M, { mf: fora }); if (M?.size) T.visto = t; else if (t - (T.visto || 0) > 864e5 || !T.size) terras.delete(k); } while (terras.size > 200) { const k = [...terras.keys()].find((x) => !mundos.has(x)); if (!k) break; terras.delete(k); } }, 60000).unref();
 function escolher(pedido) { if (pedido) { const m = mundos.get(pedido); if (!m || m.size < POR_MUNDO) return pedido; } for (let i = 1; ; i++) { const k = String(i), m = mundos.get(k); if (!m || m.size < POR_MUNDO) return k; } }
 function chegou(ws, q, u) {
-  const I = ip(q); if (jogadores.size >= MAX || [...jogadores.values()].filter((j) => j.ip === I).length >= POR_IP) return ws.close(1013, 'cheio'); const pedido = (u.searchParams.get('mundo') || '').toLowerCase(), mundo = escolher(/^[a-z0-9-]{1,20}$/.test(pedido) ? pedido : ''), j = { id: hex(6), ip: I, ws, mundo, s: {}, tam: 2, falta: new Map(), saiu: [], longe: 0, vivo: true, cota: 40, t: Date.now() }, M = mundos.get(mundo) || new Map(); mundos.set(mundo, M);
-  jogadores.set(j.id, j); ws.send(JSON.stringify({ eu: j.id, mundo, g: [...M.values()].filter((o) => o.s.v === 1).map((o) => [o.id, o.s]) })); M.set(j.id, j);
+  const I = ip(q); if (jogadores.size >= MAX || [...jogadores.values()].filter((j) => j.ip === I).length >= POR_IP) return ws.close(1013, 'cheio'); const pedido = (u.searchParams.get('mundo') || '').toLowerCase(), mundo = escolher(/^[a-z0-9-]{1,20}$/.test(pedido) ? pedido : ''), j = { id: hex(6), ip: I, ws, mundo, s: {}, tam: 2, falta: new Map(), saiu: [], longe: 0, vivo: true, cota: 40, t: Date.now() }, M = mundos.get(mundo) || new Map(); mundos.set(mundo, M); const T = terras.get(mundo) || new Map(); T.visto = Date.now(); terras.set(mundo, T);
+  jogadores.set(j.id, j); ws.send(JSON.stringify({ eu: j.id, mundo, g: [...M.values()].filter((o) => o.s.v === 1).map((o) => [o.id, o.s]), mt: [...T.values()].map(conta1) })); M.set(j.id, j);
   ws.on('pong', () => { j.vivo = true; }); ws.on('error', () => ws.terminate());
   ws.on('message', (d, bin) => {
     const t = Date.now(); j.cota = Math.min(40, j.cota + (t - j.t) * 0.022); j.t = t; if (--j.cota < 0) { if (j.cota < -200) ws.terminate(); return; } if (bin) return; let m; try { m = JSON.parse(d.toString()); } catch { return; } if (!m || typeof m !== 'object' || Array.isArray(m)) return;
-    const p = {}, novo = { ...j.s }; for (const k of Object.keys(m)) if (CAMPOS.has(k)) { p[k] = m[k]; if (m[k] === null) delete novo[k]; else novo[k] = m[k]; } if (JSON.stringify(novo).length > 4096) return ws.send('{"x":"grande"}'); const era = j.s.v === 1; j.s = novo; if (novo.v !== 1) return;
+    if (Array.isArray(m.mt) || Array.isArray(m.cj)) return dosMortos(j, M, m); const p = {}, novo = { ...j.s }; for (const k of Object.keys(m)) if (CAMPOS.has(k)) { p[k] = m[k]; if (m[k] === null) delete novo[k]; else novo[k] = m[k]; } if (JSON.stringify(novo).length > 4096) return ws.send('{"x":"grande"}'); const era = j.s.v === 1; j.s = novo; if (novo.v !== 1) return;
     for (const o of M.values()) if (o !== j) { const f = o.falta.get(j.id); if (f) junta(f, p); else o.falta.set(j.id, era ? { ...p } : { ...novo }); }
   });
   ws.on('close', () => { jogadores.delete(j.id); M.delete(j.id); if (!M.size) mundos.delete(mundo); for (const o of M.values()) { o.falta.delete(j.id); o.saiu.push(j.id); } });

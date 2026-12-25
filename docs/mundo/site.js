@@ -17,15 +17,16 @@ class Site {
   sala() { return aSala(); }
 }
 class Sala { // mesmo jeito da sala do Claude: presence, onPeers, onConnection
-  constructor() { this.g = new Map(); this.meu = {}; this.fp = this.fc = () => 0; this.vez = 0; this.mundo = ''; this.acordar(); this.ligar(); setInterval(() => { if (this.on && Date.now() - this.ouvi > 25000) this.ws.close(); }, 5000); addEventListener('online', () => { if (!this.on) { clearTimeout(this.tm); this.ligar(); } }); }
+  constructor() { this.g = new Map(); this.meu = {}; this.fp = this.fc = () => 0; this.fila = []; this.fm = (d) => { if (d.todos || d.cai) this.fila = []; if (!d.cai) this.fila.push(d); }; this.vez = 0; this.mundo = ''; this.acordar(); this.ligar(); setInterval(() => { if (this.on && Date.now() - this.ouvi > 25000) this.ws.close(); }, 5000); addEventListener('online', () => { if (!this.on) { clearTimeout(this.tm); this.ligar(); } }); }
   acordar() { if (sala) fetch(new URL('api/estado', BASE), { mode: 'no-cors', credentials: 'omit' }).catch(() => 0); } // hospedagem grátis dorme: uma visita comum acorda
   ligar() {
     if (this.ws && this.ws.readyState < 2) return; const u = new URL('sala', BASE); u.protocol = u.protocol.replace('http', 'ws'); const m = this.mundo || new URLSearchParams(location.search).get('mundo'); if (m) u.searchParams.set('mundo', m); const ws = this.ws = new WebSocket(u); const prazo = setTimeout(() => { if (!this.on || this.ws !== ws) ws.close(); }, 45000);
-    ws.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch { return; } this.ouvi = Date.now(); if (d.eu) { clearTimeout(prazo); this.eu = d.eu; this.mundo = d.mundo; this.g = new Map(d.g); this.meu = {}; this.on = true; this.vez = 0; this.fc(true); this.avisar(); return; } if (d.m) for (const [id, p] of d.m) { const s = { ...this.g.get(id) }; for (const k in p) if (p[k] === null) delete s[k]; else s[k] = p[k]; this.g.set(id, s); } if (d.s) for (const id of d.s) this.g.delete(id); if (d.m || d.s) this.avisar(); };
-    ws.onclose = () => { clearTimeout(prazo); if (this.ws !== ws) return; if (this.on) { this.on = false; this.g.clear(); this.fc(false); this.avisar(); } this.vez++; this.tm = setTimeout(() => this.ligar(), Math.min(this.eu ? 20000 : 6000, 800 * 1.7 ** this.vez) * (0.7 + Math.random() * 0.6)); };
+    ws.onmessage = (e) => { let d; try { d = JSON.parse(e.data); } catch { return; } this.ouvi = Date.now(); if (d.eu) { clearTimeout(prazo); this.eu = d.eu; this.mundo = d.mundo; this.g = new Map(d.g); this.meu = {}; this.on = true; this.vez = 0; this.fc(true); this.avisar(); if (Array.isArray(d.mt)) this.fm({ mt: d.mt, todos: true }); return; } if (d.mt || d.mf || d.cj) this.fm(d); if (d.m) for (const [id, p] of d.m) { const s = { ...this.g.get(id) }; for (const k in p) if (p[k] === null) delete s[k]; else s[k] = p[k]; this.g.set(id, s); } if (d.s) for (const id of d.s) this.g.delete(id); if (d.m || d.s) this.avisar(); };
+    ws.onclose = () => { clearTimeout(prazo); if (this.ws !== ws) return; if (this.on) { this.on = false; this.g.clear(); this.fm({ cai: 1 }); this.fc(false); this.avisar(); } this.vez++; this.tm = setTimeout(() => this.ligar(), Math.min(this.eu ? 20000 : 6000, 800 * 1.7 ** this.vez) * (0.7 + Math.random() * 0.6)); };
   }
   avisar() { this.fp({ peers: [{ peer: this.eu, isMe: true, sameTab: true, kind: 'viewer', presence: {} }, ...[...this.g].map(([peer, presence]) => ({ peer, isMe: false, sameTab: false, kind: 'viewer', presence }))] }); }
   onPeers(f) { this.fp = f; if (this.on) this.avisar(); } onConnection(f) { this.fc = f; if (this.on) f(true); }
+  onMortos(f) { this.fm = f; this.fila.splice(0).forEach(f); } mortos(m) { if (this.on && this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); } // corpos e covas do mundo
   async presence(p) { if (!this.on || this.ws.readyState !== 1) throw { code: 'unavailable' }; this.ws.send(JSON.stringify(p)); }
 }
 let _sala; const aSala = () => (_sala ||= new Sala());
