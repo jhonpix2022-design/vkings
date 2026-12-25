@@ -262,7 +262,7 @@ export class Draugr {
     if (this.state === 'buried') { if (d < (this.camp === 'boss' ? 0 : 13) && !pl.dead && G.mode === 'play') this.rise(); return; }
     this.o.visible = this.dist < 120; if (this.dist > 70 && this.state === 'idle') return;
     let vx = 0, vz = 0, face = null; const safe = (pl === G.pl && pl.dead) || G.mode !== 'play';
-    if (this.state === 'dead') { if (this.t > 5) pos.y -= dt * 0.4; if (this.t > 8) { G.scene.remove(this.o); this.o.userData.personagem?.descartar(); this.gone = true; this.mats.forEach((m) => m.dispose()); this.eye.dispose(); } }
+    if (this.state === 'dead') { if (this.t > 2.8 && G.mortos?.receber(this)) { this.gone = true; return; } if (this.t > 5) pos.y -= dt * 0.4; if (this.t > 8) { G.scene.remove(this.o); this.o.userData.personagem?.descartar(); this.gone = true; this.mats.forEach((m) => m.dispose()); this.eye.dispose(); } }
     else if (this.state === 'rise') { if (this.t > (this.kind === 'jarl' ? 3.1 : 2.1)) { this.state = 'chase'; this.t = 0; } }
     else if (this.state === 'idle') { this.an.play('Idle'); if (d < 14 && !safe) G.enemies.forEach((e) => { if (e === this || (e.camp === this.camp && e.alive)) e.aggro(); }); }
     else if (this.state === 'stun') { if (this.t > this.stunFor) { this.state = 'chase'; this.cd = Math.min(this.cd, 0.5); } }

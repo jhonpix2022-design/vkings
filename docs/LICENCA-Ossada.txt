@@ -1,0 +1,9 @@
+Ossada humana (cenario/ossada.glb)
+
+Anatomy: BodyParts3D © The Database Center for Life Science (CC BY 4.0).
+Modified by open-anatomy-3d (https://github.com/MervinR07/open-anatomy-3d), CC BY 4.0.
+Fonte: https://dbarchive.biosciencedbc.jp/data/bodyparts3d/LATEST/
+Licença: https://creativecommons.org/licenses/by/4.0/legalcode
+
+Mudanças feitas para o jogo: só o esqueleto do modelo masculino, malhas simplificadas,
+reunidas por osso do personagem e comprimidas; cor e desgaste feitos no próprio jogo.

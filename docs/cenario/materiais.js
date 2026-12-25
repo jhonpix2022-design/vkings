@@ -35,9 +35,9 @@ export class Cenario {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNg,vPg;uniform float uGelo;' + NOISE).replace('#include <color_fragment>', '#include <color_fragment>\nif(uGelo>0.){float g=smoothstep(.38,.62,normalize(vNg).y+(fb(vPg.xz*1.3+vPg.y)-.45)*.7)*uGelo;diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.72,.79,.9),g*.94);}');
     }))); return m;
   }
-  pedra() { // rocha projetada pelos três eixos do mundo, com musgo por cima
-    if (this._pedra) return this._pedra; const S = this.solo;
-    return this._pedra = tune(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), 'pedra', (s) => {
+  pedra(terra) { // rocha projetada pelos três eixos do mundo, com musgo por cima
+    const k = terra ? '_terra' : '_pedra'; if (this[k]) return this[k]; const cd = terra ? '1.' : '2.', S = this.solo;
+    return this[k] = tune(new THREE.MeshStandardMaterial({ roughness: 1, vertexColors: true }), terra ? 'cova' : 'pedra', (s) => {
       Object.assign(s.uniforms, { tC: { value: S.cor }, tN: { value: S.normal }, tO: { value: S.orm } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;').replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
         { mat4 im=modelMatrix;
@@ -48,8 +48,8 @@ export class Cenario {
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;uniform highp sampler2DArray tC,tN,tO;' + NOISE + TRIP)
         .replace('#include <color_fragment>', `#include <color_fragment>
         vec3 gw=normalize(vN),tw=pow(abs(gw),vec3(4.));tw/=tw.x+tw.y+tw.z;float e=.38;
-        vec3 rc=trip(tC,2.,vW*e,tw),ro=trip(tO,2.,vW*e,tw),ru=tripN(vW*e,tw);vec3 fl=texture(tC,vec3(vW.xz*.4,4.)).rgb;
-        float mu=smoothstep(.55,.9,gw.y+ru.y*.5+(ro.z-.5)*.35+(vn(vW.xz*1.7)-.5)*.6)*.8;
+        vec3 rc=trip(tC,${cd},vW*e,tw),ro=trip(tO,${cd},vW*e,tw),ru=tripN(vW*e,tw);vec3 fl=texture(tC,vec3(vW.xz*.4,4.)).rgb;
+        float mu=smoothstep(.55,.9,gw.y+ru.y*.5+(ro.z-.5)*.35+(vn(vW.xz*1.7)-.5)*.6)*${terra ? '.0' : '.8'};
         diffuseColor.rgb*=mix(rc*1.55,mix(fl*1.4,vec3(.085,.105,.03),.55),mu);float rug=mix(ro.y,.95,mu);vec3 Nw=normalize(gw+ru*(1.-.5*mu)*1.1);`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=rug;').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(Nw,0.)).xyz);');
     });

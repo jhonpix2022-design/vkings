@@ -51,5 +51,5 @@ export function rocha(det, semente, { cortes = 9, esc = [1, 1, 1] } = {}) {
 export class Obra {
   constructor(cen) { this.cen = cen; this.p = new Map(); }
   por(mat, ...g) { const l = this.p.get(mat) || []; l.push(...g.flat()); this.p.set(mat, l); return this; }
-  fim(op = {}) { const G = new THREE.Group(); for (const [m, l] of this.p) { const g = mergeGeometries(l.map((x) => { const y = plano(x); if (!y.attributes.uv) y.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(y.attributes.position.count * 2), 2)); return y; })), k = new THREE.Mesh(g, m === 'pedra' ? this.cen.pedra() : this.cen.de(m, op[m])); k.castShadow = k.receiveShadow = true; G.add(k); } return G; }
+  fim(op = {}) { const G = new THREE.Group(); for (const [m, l] of this.p) { const g = mergeGeometries(l.map((x) => { const y = plano(x); if (!y.attributes.uv) y.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(y.attributes.position.count * 2), 2)); return y; })), k = new THREE.Mesh(g, m === 'pedra' ? this.cen.pedra() : m === 'terra' ? this.cen.pedra(true) : this.cen.de(m, op[m])); k.castShadow = k.receiveShadow = true; G.add(k); } return G; }
 }
