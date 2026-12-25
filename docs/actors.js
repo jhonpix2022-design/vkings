@@ -44,11 +44,11 @@ export async function loadModels(progress) {
 }
 
 export class Anim {
-  constructor(root, clips) { this.mx = new THREE.AnimationMixer(root); this.a = {}; for (const c of clips) this.a[c.name] = this.mx.clipAction(c); this.cur = null; }
+  constructor(root, clips) { this.mx = new THREE.AnimationMixer(root); this.a = {}; for (const c of clips) this.a[c.name] = this.mx.clipAction(c); this.cur = null; this.p = root.userData.personagem; }
   play(n, { fade = 0.18, once = false, speed = 1, restart = false } = {}) {
     if (this.livre && this.a[n + '_L']) n += '_L'; /* escudo nas costas */ const a = this.a[n]; if (this.cur === a && !restart) { a.timeScale = speed; return a; }
     const p = this.cur; a.reset(); a.timeScale = speed; a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once;
-    a.setEffectiveWeight(1).play(); if (p && p !== a) p.crossFadeTo(a, fade, false); this.cur = a; return a;
+    this.p?.cair(/^Death/.test(n)); a.setEffectiveWeight(1).play(); if (p && p !== a) p.crossFadeTo(a, fade, false); this.cur = a; return a;
   }
   get t() { return this.cur ? this.cur.time / this.cur.getClip().duration : 0; }
 }

@@ -1,6 +1,7 @@
 // Personagem modular: corpo + peças equipáveis no mesmo esqueleto, com 4 níveis de detalhe trocados pela distância.
 import { CORES_PECA } from './catalogo.js';
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as clonar } from 'three/addons/utils/SkeletonUtils.js';
 import { Rig, fecharMao, UMA_VEZ, ESTILOS } from './animacao.js';
 import { POR_ID } from './catalogo.js';
@@ -10,9 +11,9 @@ const MENOR = new THREE.Matrix4().makeScale(ESCUDO, ESCUDO, 0.95);
 
 // onde cada coisa repousa quando está tudo calmo, em metros a partir do osso: escudo, arco e lança nas costas; espada, machado e faca no cinto, do lado esquerdo
 const base3 = (y, z) => { const Y = new THREE.Vector3(...y).normalize(), Z = new THREE.Vector3(...z), X = new THREE.Vector3().crossVectors(Y, Z).normalize(); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(X, Y, Z.crossVectors(X, Y))); };
-const giro = (...e) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...e, 'YXZ')), NA_MAO = { p: new THREE.Vector3(), q: new THREE.Quaternion() };
+const giro = (...e) => new THREE.Quaternion().setFromEuler(new THREE.Euler(...e, 'YXZ')), NA_MAO = { p: new THREE.Vector3(), q: new THREE.Quaternion() }, NO_BRACO = { p: [0.05, 0, 0.082], q: giro(0, -0.25, 0) }; // o escudo fica por fora do antebraço, preso por alça e correia
 const DESCANSO = { escudo: [0.02, 0.02, -0.145, giro(0.08, Math.PI, 0.35)], arco: [0, 0, -0.16, giro(0.06, 0, 0.55)], lanca: [-0.05, -0.12, -0.15, giro(0.05, 0, 0.3)], lamina: [0.185, 0.17, 0.08, base3([0.1, -0.78, -0.6], [1, 0, 0])], cabo: [0.19, 0.19, 0.02, base3([-0.06, 0.94, 0.3], [-1, 0, 0])] };
-const couro = new THREE.MeshStandardMaterial({ color: '#3a2415', roughness: 0.78 }), tipoDe = (n) => /^(escudo|arco|lanca)/.exec(n)?.[1] || (/^(espada|faca)/.test(n) ? 'lamina' : 'cabo');
+const couro = new THREE.MeshStandardMaterial({ color: '#3a2415', roughness: 0.78 }), GA = {}, geoAlca = () => GA.g ||= (() => { const cabo = new THREE.CylinderGeometry(0.014, 0.014, 0.15, 8), l = [cabo]; for (const y of [-0.075, 0.075]) { const b = new THREE.BoxGeometry(0.022, 0.018, 0.08); b.translate(0, y, 0.036); l.push(b); } const c = new THREE.CylinderGeometry(0.098, 0.092, 0.036, 20, 1, true); c.rotateZ(Math.PI / 2); c.translate(0.235, -0.01, 0.036); const d = new THREE.CylinderGeometry(0.093, 0.087, 0.036, 20, 1, true); d.rotateZ(Math.PI / 2); d.translate(0.235, -0.01, 0.036); l.push(c, d); return mergeGeometries(l); })(), tipoDe = (n) => /^(escudo|arco|lanca)/.exec(n)?.[1] || (/^(espada|faca)/.test(n) ? 'lamina' : 'cabo');
 
 export const SOCKET = { rosto: 'head', cabelo: 'head', barba: 'head', elmo: 'head', torso: 'chest', capa: 'chest', costas: 'chest', cintura: 'hips', bracos: 'lowerArmL', pernas: 'hips', pes: 'footL', costas_arma: 'chest', cinto_arma: 'hips', mao_d: 'handR', mao_e: 'handL' };
 const ESCONDE = { rosto: /corpo_cabeca/i, torso: /corpo_torso/i, bracos: /corpo_bracos/i, pernas: /corpo_pernas/i, pes: /corpo_pes/i, elmo: /^$/ };
@@ -67,17 +68,34 @@ export class Personagem {
   }
   solto(slot) { const n = this.pecas.get(slot)?.nome; return !!this.guardado && !(slot === 'mao_d' && (this.temArma || /^cajado/.test(n))); } // cajado serve de apoio e ferramenta de trabalho fica na mão
   alvoDe(slot) { // onde a peça deve estar agora, em metros
-    const n = this.pecas.get(slot)?.nome || '', k = this.altura / 1.8, s = this.sup[slot]; if (!this.solto(slot)) return { pai: s.mao, ...NA_MAO }; const t = tipoDe(n), D = DESCANSO[t], p = new THREE.Vector3(D[0], D[1], D[2]).multiplyScalar(k), cinto = t === 'lamina' || t === 'cabo';
+    const n = this.pecas.get(slot)?.nome || '', k = this.altura / 1.8, s = this.sup[slot]; if (!this.solto(slot)) return n.startsWith('escudo') ? { pai: s.mao, p: new THREE.Vector3(...NO_BRACO.p).multiplyScalar(k), q: NO_BRACO.q } : { pai: s.mao, ...NA_MAO }; const t = tipoDe(n), D = DESCANSO[t], p = new THREE.Vector3(D[0], D[1], D[2]).multiplyScalar(k), cinto = t === 'lamina' || t === 'cabo';
     if (cinto && /forte/.test(this.ficha.pecas?.corpo || '')) p.x += 0.025 * k; if (t === 'cabo') p.addScaledVector(new THREE.Vector3(0, 1, 0).applyQuaternion(D[3]), 0.06 - this.comprimento(slot)); if (!cinto && this.pecas.has('capa')) p.z -= 0.05 * k; if (t === 'escudo' && /^lanca/.test(this.pecas.get('mao_d')?.nome || '')) p.z -= 0.04 * k; return { pai: cinto ? s.cinto : s.costas, p, q: D[3] };
   }
   caixa(slot) { const b = new THREE.Box3(), c = new THREE.Box3(); for (const m of this.sup[slot].g.children) { m.geometry.boundingBox || m.geometry.computeBoundingBox(); m.updateMatrix(); b.union(c.copy(m.geometry.boundingBox).applyMatrix4(m.matrix)); } return b; } // tamanho real da peça
   comprimento(slot) { const y = this.caixa(slot).max.y; return y > 0 ? y : 0.6; }
-  assentar(slot) { const s = this.sup?.[slot]; if (!s) return; const a = this.alvoDe(slot); a.pai.add(s.g); s.g.position.copy(a.p); s.g.quaternion.copy(a.q); s.g.scale.setScalar(1); s.de = null; }
+  assentar(slot) { const s = this.sup?.[slot]; if (!s || this.caido) return; const a = this.alvoDe(slot); a.pai.add(s.g); s.g.position.copy(a.p); s.g.quaternion.copy(a.q); s.g.scale.setScalar(1); s.de = null; }
   mover(k) { const e = k * k * (3 - 2 * k); for (const slot in this.sup) { const s = this.sup[slot]; if (!s.de) continue; if (k >= 1) { this.assentar(slot); continue; } s.g.position.lerpVectors(s.de.p, s.a.p, e); if (slot === 'mao_e' && this.guardado) s.g.position.x += Math.sin(k * Math.PI) * 0.16; s.g.quaternion.slerpQuaternions(s.de.q, s.a.q, e); s.g.scale.setScalar(1); } }
   punho(arco) { for (const [l, s] of [['L', 'mao_e'], ['R', 'mao_d']]) fecharMao(this.rig, l, arco || (this.pecas.has(s) && !this.solto(s)) ? 1 : 0.34); } // mãos fechadas só em volta do que seguram
   recolher(sim, ja) { // armas e escudo guardados no corpo (sim) ou em punho; ja: sem o movimento
-    if (!!this.guardado === !!sim) return false; this.guardado = !!sim; const e = this.estilo.replace(/_l$/, ''); this.estilo = sim && ESTILOS[e + '_l'] ? e + '_l' : e; this.punho();
+    if (this.caido || !!this.guardado === !!sim) return false; this.guardado = !!sim; const e = this.estilo.replace(/_l$/, ''); this.estilo = sim && ESTILOS[e + '_l'] ? e + '_l' : e; this.punho();
     for (const slot in this.sup) { const s = this.sup[slot], a = this.alvoDe(slot); if (ja || !this.visivel) { this.assentar(slot); continue; } if (a.pai === s.g.parent) continue; a.pai.attach(s.g); s.a = a; s.de = { p: s.g.position.clone(), q: s.g.quaternion.clone() }; this.supT = 0; } return true;
+  }
+  correia() { // alça na mão e correia no antebraço, atrás do escudo
+    const tem = !!this.sup?.mao_e && !!this.pecas.get('mao_e')?.nome.startsWith('escudo'); if (tem === !!this.temAlca) return; this.temAlca = tem; if (!tem) { this.malhas = this.malhas.filter((m) => m.userData.slot !== 'alca' || (m.removeFromParent(), false)); return; }
+    const k = this.altura / 1.8, m = new THREE.Mesh(geoAlca(), couro); m.scale.setScalar(k); m.quaternion.copy(NO_BRACO.q).invert(); m.position.set(...NO_BRACO.p).multiplyScalar(-k).applyQuaternion(m.quaternion); m.name = 'alca'; m.userData = { n: 0, slot: 'alca' }; m.frustumCulled = false; m.castShadow = m.receiveShadow = true; this.sup.mao_e.g.add(m); this.malhas.push(m);
+  }
+  cair(sim) { // ao morrer, arma e escudo soltam-se das mãos e ficam no chão ao lado do corpo
+    if (!!this.caido === !!sim) return; this.caido = !!sim; const S = this.sup || {}; if (!sim) { for (const x in S) this.assentar(x); this.largando = null; this.punho(); this.bainhaDe = null; this.mostrar(); return; }
+    this.largando = []; this.quedaT = 0; for (const slot in S) { if (!this.pecas.has(slot) || this.oculta?.has(slot)) continue; const s = S[slot], t = tipoDe(this.pecas.get(slot).nome); if (this.solto(slot) && (t === 'lamina' || t === 'cabo')) continue; this.largando.push({ slot, s, t }); }
+    const b = this.malhas.find((m) => m.userData.slot === 'bainha'), L = base3([0.12, -0.99, 0.05], [1, 0, 0]); if (b) b.quaternion.copy(L); const d = S.mao_d; if (d && d.g.parent === d.cinto) d.g.quaternion.copy(/^(espada|faca)/.test(this.pecas.get('mao_d')?.nome) ? L : base3([-0.1, 0.99, 0.05], [-1, 0, 0]));
+  }
+  soltando(dt) { // cada peça sai da mão no meio da queda, cai e deita no chão
+    this.quedaT += dt; for (const x of this.largando) { const g = x.s.g, k = this.altura / 1.8; if (!x.de) { if (this.quedaT < (x.slot === 'mao_e' ? 0.42 : 0.55)) continue; this.dentro.attach(g); g.updateMatrix(); const lado = x.slot === 'mao_e' ? 1 : -1, esc = g.scale.x; x.esc = esc; x.de = { p: g.position.clone(), q: g.quaternion.clone() }; x.t0 = this.quedaT; if (x.slot === 'mao_d') fecharMao(this.rig, 'R', 0.3); else fecharMao(this.rig, 'L', 0.3);
+        const D = x.t === 'escudo' ? [0.84, 0.03, -0.45] : x.t === 'lanca' ? [0.66, 0.03, 0] : [0.72, 0.03, -0.35], d = this.dentro, f = k * d.scale.x / this.escala, h = this.rig.mapa.get('hips').getWorldPosition(new THREE.Vector3()); this.raiz.updateWorldMatrix(true, true); this.raiz.worldToLocal(h); // onde o quadril está caindo
+        x.no = { p: new THREE.Vector3(h.x + D[0] * lado * f, D[1] * f, h.z + D[2] * f), q: x.t === 'escudo' ? giro(-Math.PI / 2, 0.7, 0) : base3(x.t === 'lanca' ? [-0.12, 0, -1] : [-0.4, 0, -0.9], [0, 1, 0]) }; x.ate = { p: new THREE.Vector3(), q: new THREE.Quaternion() }; }
+      { const r = this.raiz, w = r.localToWorld(x.ate.p.copy(x.no.p)), Q = r.getWorldQuaternion(new THREE.Quaternion()).multiply(x.no.q), solo = this.sis.solo, base = r.getWorldPosition(new THREE.Vector3()).y; if (solo) { const y = solo(w.x, w.z); if (Math.abs(y - base) < 0.9) { w.y = y + 0.03; Q.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), this.chao.normal(w.x, w.z))); } } this.dentro.updateWorldMatrix(true, false); this.dentro.worldToLocal(w); x.ate.q.copy(this.dentro.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(Q)); } // cada peça deita no terreno que tem embaixo
+      const u = Math.min(1, (this.quedaT - x.t0) / 0.42), v = u * u, bate = u < 1 ? 0 : Math.max(0, 1 - (this.quedaT - x.t0 - 0.42) / 0.16); g.position.lerpVectors(x.de.p, x.ate.p, u); g.position.y = x.de.p.y + (x.ate.p.y - x.de.p.y) * v + Math.sin(bate * Math.PI) * 0.035 * x.esc; g.quaternion.slerpQuaternions(x.de.q, x.ate.q, u); g.scale.setScalar(x.esc); }
+    if (this.largando.every((x) => x.de && this.quedaT > Math.max(1.6, x.t0 + 0.6)) || this.quedaT > 3) this.largando = null;
   }
   bainha() { // bainha de couro da espada ou da faca, sempre no cinto
     const n = this.pecas.get('mao_d')?.nome || '', quer = /^(espada|faca)/.test(n) && this.sup?.mao_d ? n : ''; if ((this.bainhaDe || '') === quer) return; this.bainhaDe = quer; this.malhas = this.malhas.filter((m) => m.userData.slot !== 'bainha' || (m.removeFromParent(), m.geometry.dispose(), false)); if (!quer) return;
@@ -92,21 +110,21 @@ export class Personagem {
   }
   tirar(slot) { const p = this.pecas.get(slot); if (!p || slot === 'corpo') return; this.pecas.delete(slot); this.malhas = this.malhas.filter((m) => m.userData.slot !== slot || (m.removeFromParent(), false)); if (![...this.pecas.values()].some((x) => x.modelo === p.modelo)) p.modelo.sair(this); }
   lod(n) { if (n === this.nivel) return; this.nivel = n; for (const p of this.pecas.values()) p.modelo.pedir(n, 3 - n).catch(() => {}); this.mostrar(); }
-  mostrar() { this.bainha(); // cada peça usa o nível pedido ou, enquanto carrega, o mais próximo disponível
+  mostrar() { this.bainha(); this.correia(); // cada peça usa o nível pedido ou, enquanto carrega, o mais próximo disponível
     const tem = new Map(); for (const m of this.malhas) { const u = m.userData; (tem.get(u.slot) || tem.set(u.slot, new Set()).get(u.slot)).add(u.n); }
     const usa = new Map([...tem].map(([s, c]) => [s, [...c].sort((a, b) => Math.abs(a - this.nivel) - Math.abs(b - this.nivel) || b - a)[0]])); const tapa = [...this.pecas].filter(([, p]) => !/^trapos/.test(p.nome)).map(([s]) => ESCONDE[s]).filter(Boolean), ne = this.pecas.get('elmo')?.nome || '', elmo = /fechado/i.test(ne), topo = !!ne && !/^coroa/.test(ne);
-    for (const m of this.malhas) { const u = m.userData; m.visible = usa.get(u.slot) === u.n && !(u.slot === 'corpo' && tapa.some((r) => r.test(m.name))) && !(u.slot === 'cabelo' && (elmo || (topo && /topo/.test(m.name)))) && !this.oculta?.has(u.slot === 'bainha' ? 'mao_d' : u.slot); }
+    for (const m of this.malhas) { const u = m.userData; m.visible = usa.get(u.slot) === u.n && !(u.slot === 'corpo' && tapa.some((r) => r.test(m.name))) && !(u.slot === 'cabelo' && (elmo || (topo && /topo/.test(m.name)))) && !this.oculta?.has(u.slot === 'bainha' ? 'mao_d' : u.slot === 'alca' ? 'mao_e' : u.slot); }
   }
   get chao() { return this._chao ||= new Chao(this); }
   viver() { return this.vida ||= new Vida(this); } // liga olhar, piscadas e fala
   async preparar(...acoes) { await Promise.all(acoes.map(async (a) => { const k = this.estilo + '/' + a; if (this.acoes.has(k)) return; const c = await this.sis.acervo.clipe(this.rig, this.estilo, a, this.pecas.get('corpo').modelo.clipes); if (c) this.acoes.set(k, this.mx.clipAction(c)); })); }
   async tocar(acao, { vel = 1, fade = 0.2, repetir = !UMA_VEZ.has(acao) } = {}) {
-    this.querer = acao; const k = this.estilo + '/' + acao; if (!this.acoes.has(k)) await this.preparar(acao); if (this.querer !== acao || this.morto) return null; const a = this.acoes.get(k); if (!a) return null;
+    this.querer = acao; this.cair(acao === 'morte'); const k = this.estilo + '/' + acao; if (!this.acoes.has(k)) await this.preparar(acao); if (this.querer !== acao || this.morto) return null; const a = this.acoes.get(k); if (!a) return null;
     if (this.atual === a && repetir) { a.timeScale = vel; return a; } const p = this.atual; a.reset().setLoop(repetir ? THREE.LoopRepeat : THREE.LoopOnce); a.clampWhenFinished = !repetir; a.timeScale = vel; a.setEffectiveWeight(1).play(); if (p && p !== a) p.crossFadeTo(a, fade, false); this.atual = a; return a;
   }
   atualizar(dt, dist, vies = 1) { // troca de LOD com folga de 12% (evita piscar) e animação menos frequente ao longe
-    const d = dist / vies / Math.max(1, this.altura / 1.8); let n = 0; while (n < 3 && d > DIST[n] * (this.nivel > n ? 0.88 : 1)) n++; this.lod(n); if (this.supT < 1) { this.supT = Math.min(1, this.supT + dt / 0.28); this.mover(this.supT); } if (this.externo) return;
-    this.resto += dt; if (!this.visivel) return; const cada = [1, 1, 2, 4][n]; if (++this.salto % cada) return; this.vida?.antes(); this.mx.update(this.resto); if (this.vida && n < 3) { this.vida.modo = n < 2 && !SENTA.test(this.querer) ? 'pe' : null; this.vida.depois(this.resto, this.raiz.rotation.y, this.raiz.position, dist < 9); } this.resto = 0;
+    const d = dist / vies / Math.max(1, this.altura / 1.8); let n = 0; while (n < 3 && d > DIST[n] * (this.nivel > n ? 0.88 : 1)) n++; this.lod(n); if (this.supT < 1) { this.supT = Math.min(1, this.supT + dt / 0.28); this.mover(this.supT); } if (this.largando) this.soltando(dt); if (this.externo) return;
+    this.resto += dt; if (!this.visivel) return; const cada = [1, 1, 2, 4][n]; if (++this.salto % cada) return; this.vida?.antes(); this.mx.update(this.resto); if (this.vida && n < 3) { this.vida.modo = this.querer === 'morte' ? 'chao' : n < 2 && !SENTA.test(this.querer) ? 'pe' : null; this.vida.depois(this.resto, this.raiz.rotation.y, this.raiz.position, dist < 9); } this.resto = 0;
   }
   descartar() { this.morto = true; this.mx.stopAllAction(); for (const p of new Set([...this.pecas.values()].map((x) => x.modelo))) p.sair(this); for (const s of this.esqs.values()) s.dispose(); this.raiz.removeFromParent(); this.sis.vivos.delete(this); }
 }

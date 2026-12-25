@@ -37,7 +37,7 @@ export class Aliado {
       for (const o of [pl, ...G.bandoVivo]) if (o !== this) { const x = pos.x - o.pos.x, z = pos.z - o.pos.z, d = Math.hypot(x, z); if (d < 0.95 && d > 0.01) { vx += x / d * (0.95 - d) * 6; vz += z / d * (0.95 - d) * 6; } }
       walk(pos, vx * dt, vz * dt, this.rad); if (soloAt(pos.x, pos.z) < -0.7 && heightAt(pos.x, pos.z) < -0.7) this.vir(); if (face !== null) this.yaw = gira(this.yaw, face, 1 - Math.exp(-dt * 9));
     }
-    pos.y = lerp(pos.y, heightAt(pos.x, pos.z), 1 - Math.exp(-dt * 18)); this.o.rotation.y = this.yaw; const ch = Math.hypot(pos.x - this.G.pl.pos.x, pos.z - this.G.pl.pos.z) < 24 ? this.o.userData.personagem?.chao : null; ch?.antes(); this.an.mx.update(dt); ch?.depois(dt, pos, this.yaw, this.alive === false ? 'chao' : 'pe');
+    pos.y = lerp(pos.y, heightAt(pos.x, pos.z), 1 - Math.exp(-dt * 18)); this.o.rotation.y = this.yaw; const ch = Math.hypot(pos.x - this.G.pl.pos.x, pos.z - this.G.pl.pos.z) < 24 ? this.o.userData.personagem?.chao : null; ch?.antes(); this.an.mx.update(dt); ch?.depois(dt, pos, this.yaw, this.alive === false || this.state === 'caido' ? 'chao' : 'pe');
   }
   sair() { this.G.scene.remove(this.o); this.o.userData.personagem?.descartar(); }
 }

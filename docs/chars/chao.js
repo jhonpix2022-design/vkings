@@ -5,12 +5,16 @@ const H = V(), K = V(), A = V(), T = V(), u = V(), n = V(), k1 = V(), a1 = V(), 
 export class Chao {
   constructor(p) { this.p = p; this.salvos = []; this.k = 0; this.d = [0, 0]; const r = p.rig.mapa; this.quadril = r.get('hips'); this.pernas = ['L', 'R'].map((l) => [r.get('upperLeg' + l), r.get('lowerLeg' + l), r.get('foot' + l)]); this.ok = this.quadril && this.pernas.flat().every(Boolean); this.pe = 0; this.queda = 0; }
   antes() { for (const [o, q, v] of this.salvos) { o.quaternion.copy(q); if (v) o.position.copy(v); } this.salvos.length = 0; }
+  meio(pos, s, c) { this.quadril.getWorldPosition(T); return (T.x - pos.x) * s + (T.z - pos.z) * c; }
   normal(x, z) { const f = this.p.sis.solo; return N.set(f(x - 0.3, z) - f(x + 0.3, z), 0.6, f(x, z - 0.3) - f(x, z + 0.3)).normalize(); }
   girar(o, dq) { o.parent.getWorldQuaternion(q2); q3.copy(q2).invert().multiply(dq).multiply(q2); o.quaternion.premultiply(q3); }
   depois(dt, pos, yaw, modo) { // modo: 'pe', 'chao' (caído) ou nada
     const { p } = this, f = p.sis.solo; if (!this.ok || !f) return;
-    if (modo === 'chao') { this.queda = Math.min(1, this.queda + dt * 1.4); this.normal(pos.x, pos.z); if (N.y < 0.6) return; q1.setFromAxisAngle(CIMA, -yaw); N.applyQuaternion(q1); q1.setFromUnitVectors(CIMA, N); p.raiz.quaternion.identity().slerp(q1, this.queda); this.k = 0; return; }
-    if (this.queda) { this.queda = 0; p.raiz.quaternion.identity(); }
+    if (modo === 'chao') { // o corpo inteiro assenta no terreno: mede a inclinação dos pés à cabeça e de lado a lado
+      if (!this.queda) this.parado = 0; this.queda = Math.min(1, this.queda + dt * 1.6); this.k = 0; if ((this.parado += dt) > 2.5) return; /* já assentou */ const s = Math.sin(yaw), c = Math.cos(yaw), M = lim(this.meio(pos, s, c), -1.2, 1.2), g = (l, z) => f(pos.x + c * l + s * z, pos.z - s * l + c * z), h0 = g(0, M), no = Math.abs(h0 - pos.y) > 0.9, h = no ? pos.y : h0, a = no ? 0 : lim((g(0, M + 0.6) - g(0, M - 0.6)) / 1.2, -0.75, 0.75), b = no ? 0 : lim((g(0.35, M) - g(-0.35, M)) / 0.7, -0.75, 0.75);
+      N.set(-b, 1, -a).normalize(); q1.setFromUnitVectors(CIMA, N); p.dentro.quaternion.setFromAxisAngle(CIMA, p.rig.giro).premultiply(q2.identity().slerp(q1, this.queda)); p.dentro.position.y = (this.y0 ??= p.dentro.position.y) + lim(Math.max(h, no ? h : (g(0, M + 0.6) + g(0, M - 0.6)) / 2 - 0.04) - pos.y - a * M, -0.6, 0.6) * this.queda / (p.raiz.getWorldScale(T).y || 1); return;
+    }
+    if (this.queda) { this.queda = 0; p.dentro.quaternion.setFromAxisAngle(CIMA, p.rig.giro); p.dentro.position.y = this.y0; }
     const on = modo === 'pe' && Math.abs(pos.y - f(pos.x, pos.z)) < 0.3; this.k += ((on ? 1 : 0) - this.k) * (1 - Math.exp(-dt * 12)); if (this.k < 0.02) { this.d[0] = this.d[1] = 0; return; }
     const s = 1 - Math.exp(-dt * 16), P = this.pernas; for (let i = 0; i < 2; i++) { P[i][2].getWorldPosition(A); this.d[i] += (lim(f(A.x, A.z) - pos.y, -LIM, LIM) - this.d[i]) * s; }
     const d0 = this.d[0] * this.k, d1 = this.d[1] * this.k; if (Math.max(Math.abs(d0), Math.abs(d1)) < 0.012) return;

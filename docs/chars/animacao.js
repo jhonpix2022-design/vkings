@@ -44,9 +44,29 @@ Rig.prototype.palma = function (L, base) { // rotação que leva a mão em repou
   const f = d.m.clone().sub(d.mao), q = quadro(X, new THREE.Vector3(0, 0, 1)).multiply(quadro(f, d.i.clone().sub(d.m)).invert()), n = new THREE.Vector3(0, -1, 0).applyQuaternion(q.clone().invert()); return { q, eixo: X, centro: f.clone().multiplyScalar(0.86).addScaledVector(n, f.length() * 0.3) };
 };
 // Queda: os clipes do acervo são de bonecos gordinhos e deixavam o corpo no ar. Aqui o tronco e os membros deitam e o corpo encosta no chão, quadro a quadro.
-const SEG = new Map([['hips', 'spine'], ['spine', 'chest'], ['chest', 'neck'], ...PAR]), GROSSO = { hips: 0.066, chest: 0.07, spine: 0.064, head: 0.03, footL: 0.045, footR: 0.045, lowerLegL: 0.034, lowerLegR: 0.034, handL: 0.018, handR: 0.018, lowerArmL: 0.026, lowerArmR: 0.026 }; // meia espessura do corpo em cada osso, em relação à altura
+const SEG = new Map([['hips', 'spine'], ['spine', 'chest'], ['chest', 'neck'], ...PAR]), GROSSO = { hips: 0.085, chest: 0.075, spine: 0.055, head: 0.072, footL: 0.05, footR: 0.05, lowerLegL: 0.08, lowerLegR: 0.08, handL: 0.022, handR: 0.022, lowerArmL: 0.048, lowerArmR: 0.048, upperArmL: 0.07, upperArmR: 0.07 }; // meia espessura do corpo em cada osso, em relação à altura
+// Como o corpo termina: frente para cima, cabeça em -z, pés em +z, esquerda em +x. Tronco: giros [x, y, z]. Membros: rumo no chão [x, z], quanto a ponta fica acima do chão (em alturas do corpo) e giro em torno do osso. Pés: quanto tombam para fora e quanto esticam.
+const DEITADO = Q().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
+const POSE = {
+  costas: { hips: [0, 0, 0.05], spine: [0.03, 0, 0], chest: [0.02, 0.04, -0.05], neck: [-0.04, 0, -0.25], head: [0.02, 0.08, -0.6],
+    upperLegL: [0.16, 1, 0.01, -0.35], lowerLegL: [0.1, 1, 0, -0.5], footL: [0.85, 0.55], upperLegR: [-0.5, 0.86, 0.02, 0.75], lowerLegR: [0.22, 0.97, 0, 0.85], footR: [1.05, 0.7],
+    upperArmL: [0.78, 0.62, 0, 0], lowerArmL: [0.9, 0.42, 0, 0], handL: [0.85, 0.5, 0, 0], upperArmR: [-0.86, 0.42, 0, 0], lowerArmR: [-0.62, -0.78, 0, 0], handR: [-0.45, -0.88, 0, 0] },
+  lado: { hips: [0, 0, -0.62], spine: [0, 0, -0.5], chest: [0.03, 0, -0.4], neck: [0, 0.06, -0.6], head: [0.02, 0.1, -0.95],
+    upperLegL: [0.42, 0.9, 0, -0.75], lowerLegL: [-0.38, 0.92, 0, -0.95], footL: [1.15, 0.6], upperLegR: [0.3, 0.95, 0.07, -0.45], lowerLegR: [0.1, 0.98, 0.02, -0.6], footR: [-0.75, 0.6],
+    upperArmL: [0.9, 0.05, 0, 0], lowerArmL: [0.55, -0.83, 0, 0], handL: [0.4, -0.9, 0, 0], upperArmR: [-0.3, 0.95, 0.09, 0], lowerArmR: [0.72, 0.62, 0.13, 0], handR: [0.9, 0.4, 0.1, 0] },
+};
 class Queda {
   constructor(rig) { this.rig = rig; this.H = (rig.pos.get(rig.mapa.get('head'))?.y || 1) / 0.88; this.f = new Map(); for (const [a, b] of SEG) { const o = rig.mapa.get(a), c = rig.mapa.get(b); if (o && c && o !== c) this.f.set(o, { v: rig.pos.get(c).clone().sub(rig.pos.get(o)).normalize().applyQuaternion(rig.mundo.get(o).clone().invert()), col: !/L$|R$/.test(a) }); } }
+  preparar(nome) { // calcula a pose final deste corpo: cada junta apoiada na altura da própria espessura
+    const { rig, H } = this, e = new THREE.Euler(), pose = Object.entries(POSE[/^Death_A/.test(nome) ? 'costas' : 'lado']), F = this.fim = new Map(), hq = rig.mapa.get('hips'), W = new Map(), P = new Map(), g = (c) => (GROSSO[c] || 0.05) * H;
+    const andar = () => { for (const o of rig.nos) { const f = F.get(o), pw = W.get(o.parent); W.set(o, f || (pw ? pw.clone().multiply(rig.mundo.get(o.parent).clone().invert().multiply(rig.mundo.get(o))) : DEITADO.clone().multiply(rig.mundo.get(o)))); P.set(o, o === hq || !P.has(o.parent) ? V() : rig.pos.get(o).clone().sub(rig.pos.get(o.parent)).applyQuaternion(rig.mundo.get(o.parent).clone().invert()).applyQuaternion(W.get(o.parent)).add(P.get(o.parent))); } };
+    for (const [c, v] of pose) { const o = rig.mapa.get(c); if (o && v.length === 3) F.set(o, Q().setFromEuler(e.set(...v)).multiply(DEITADO).multiply(rig.mundo.get(o))); } andar(); let chao = 1e9; for (const c of ['hips', 'spine', 'chest']) { const o = rig.mapa.get(c); if (o) chao = Math.min(chao, P.get(o).y - g(c)); }
+    for (const [c, v] of pose) {
+      const o = rig.mapa.get(c); if (!o || v.length === 3) continue; const L = c.at(-1), t = c.slice(0, -1); let b; if (t === 'foot') b = Q().setFromEuler(e.set(0, 0, L === 'L' ? -v[0] : v[0])).multiply(Q().setFromEuler(e.set(v[1], 0, 0))).multiply(DEITADO);
+      else { const k = { upperLeg: 'lowerLeg', lowerLeg: 'foot', upperArm: 'lowerArm', lowerArm: 'hand' }[t], f = k && rig.mapa.get(k + L), dd = t === 'hand' && rig.dedos(L), r = dd ? dd.m.clone().sub(dd.mao) : f ? rig.pos.get(f).clone().sub(rig.pos.get(o)) : null; if (!r) continue; const n = Math.hypot(v[0], v[1]), y = THREE.MathUtils.clamp((chao + (k ? g(k + L) : g('hand' + L) * 0.8) + v[2] * H - P.get(o).y) / r.length(), -0.85, 0.85), q = Math.sqrt(1 - y * y) / n, d = V().set(v[0] * q, y, v[1] * q); b = Q().setFromUnitVectors(r.normalize().applyQuaternion(DEITADO), d).multiply(DEITADO).premultiply(Q().setFromAxisAngle(d, v[3])); }
+      F.set(o, b.multiply(rig.mundo.get(o))); andar();
+    } return this;
+  }
   deitar(o, w, k) { const s = this.f.get(o); if (!s) return; const d = s.v.clone().applyQuaternion(w), l = s.col ? 0.02 : -0.03; if (s.col ? Math.abs(d.y) <= l : d.y >= l) return; const h = Math.hypot(d.x, d.z) || 1e-6, c = Math.sqrt(1 - l * l) / h; w.premultiply(Q().slerp(Q().setFromUnitVectors(d, V().set(d.x * c, l, d.z * c).normalize()), k)); }
   menor(W, quadril) { const { rig } = this, P = new Map(), hq = rig.mapa.get('hips'); let y = 1e9; for (const o of rig.nos) { let p; if (o === hq) p = quadril.clone(); else { const a = P.get(o.parent); if (!a) continue; p = rig.pos.get(o).clone().sub(rig.pos.get(o.parent)).applyQuaternion(rig.mundo.get(o.parent).clone().invert()).applyQuaternion(W.get(o.parent)).add(a); } P.set(o, p); const g = GROSSO[rig.canon.get(o)]; if (g) y = Math.min(y, p.y - g * this.H); } return y; }
 }
@@ -59,21 +79,22 @@ export function converter(clip, org, dst) { // reescreve o clipe do esqueleto or
   const pares = []; for (const o of dst.nos) { const c = dst.canon.get(o), f = c && org.mapa.get(c); if (f) { const q = org.mundo.get(f).clone().invert(), r = dst.mundo.get(o).clone(); if (corr.has(c)) r.premultiply(corr.get(c)); pares.push([o, f, q, r]); saida.set(o, new Float32Array(n * 4)); } }
   const braco = new Map(); for (const l of ['L', 'R']) { const o = dst.mapa.get('upperArm' + l), f = dst.mapa.get('lowerArm' + l); if (o && f && dst.dedos(l)) braco.set(o, dst.pos.get(f).clone().sub(dst.pos.get(o)).normalize().applyQuaternion(dst.mundo.get(o).clone().invert())); } // proporção realista: braços mais junto ao corpo que nos bonecos do acervo
   const alvo = new Map(pares.map((p) => [p[0], p])), hO = org.mapa.get('hips'), hD = dst.mapa.get('hips'), pH = new Float32Array(n * 3), esc = dst.pos.get(hD).y / Math.max(1e-4, org.pos.get(hO).y);
-  const cai = /^Death/.test(clip.name) ? new Queda(dst, clip.name) : null;
+  const cai = /^Death/.test(clip.name) ? new Queda(dst).preparar(clip.name) : null;
   const paiInv = new THREE.Matrix4().makeRotationFromQuaternion(dst.vira).multiply(dst.paiQuadril).invert(), W = new Map(), t = V(), s = V(), q = Q(), m = new THREE.Matrix4(), g = new THREE.Matrix4().makeRotationFromQuaternion(org.vira);
   let q0h = 0, q1h = 0; if (cai) for (const [x, f] of [[0, (y) => { q0h = y; }], [clip.duration - 1e-4, (y) => { q1h = y; }]]) { mx.setTime(x); org.raiz.updateWorldMatrix(true, true); f(t.setFromMatrixPosition(hO.matrixWorld).applyMatrix4(org.inv).y); }
-  const altQ = [], quadris = [];
+  const altQ = [], quadris = [], pesos = [];
   for (let i = 0; i < n; i++) {
     tempos[i] = Math.min(clip.duration, i / 30); mx.setTime(Math.min(tempos[i], clip.duration - 1e-4)); org.raiz.updateWorldMatrix(true, true); const inv = m.copy(g).multiply(org.raiz.matrixWorld.clone().invert()).clone();
     let pq = 0; if (cai) { const y = t.setFromMatrixPosition(hO.matrixWorld).applyMatrix4(org.inv).y; pq = THREE.MathUtils.clamp((q0h - y) / Math.max(1e-4, q0h - q1h), 0, 1) ** 3; }
     for (const o of dst.nos) {
       const P = W.get(o.parent), pai = P || (o === dst.raiz ? Q() : dst.mundo.get(o.parent) || Q()), a = alvo.get(o); let w;
-      if (a) { m.multiplyMatrices(inv, a[1].matrixWorld).decompose(t, q, s); w = q.clone().multiply(a[2]).multiply(a[3]); const br = braco.get(o); if (br) { t.copy(br).applyQuaternion(w); const el = Math.acos(THREE.MathUtils.clamp(-t.y, -1, 1)) * 57.3, k = THREE.MathUtils.smoothstep(el, 4, 24) * (1 - THREE.MathUtils.smoothstep(el, 45, 85)); if (k > 0) w.premultiply(Q().setFromAxisAngle(s.crossVectors(t, BAIXO).normalize(), k * 0.36)); } if (pq > 0) cai.deitar(o, w, pq); pai.clone().invert().multiply(w).normalize().toArray(saida.get(o), i * 4); } else w = o === dst.raiz ? dst.mundo.get(o).clone() : pai.clone().multiply(dst.local.get(o));
+      if (a) { m.multiplyMatrices(inv, a[1].matrixWorld).decompose(t, q, s); w = q.clone().multiply(a[2]).multiply(a[3]); const br = braco.get(o); if (br) { t.copy(br).applyQuaternion(w); const el = Math.acos(THREE.MathUtils.clamp(-t.y, -1, 1)) * 57.3, k = THREE.MathUtils.smoothstep(el, 4, 24) * (1 - THREE.MathUtils.smoothstep(el, 45, 85)); if (k > 0) w.premultiply(Q().setFromAxisAngle(s.crossVectors(t, BAIXO).normalize(), k * 0.36)); } if (pq > 0) { const f = cai.fim.get(o); if (f) w.slerp(f, pq); else cai.deitar(o, w, pq); } pai.clone().invert().multiply(w).normalize().toArray(saida.get(o), i * 4); } else w = o === dst.raiz ? dst.mundo.get(o).clone() : pai.clone().multiply(dst.local.get(o));
       W.set(o, w);
     }
-    m.multiplyMatrices(inv, hO.matrixWorld).decompose(t, q, s); t.sub(org.pos.get(hO)).multiplyScalar(esc).add(dst.pos.get(hD)); if (cai) { quadris.push(t.clone()); altQ.push(cai.menor(W, t)); } else t.applyMatrix4(paiInv).toArray(pH, i * 3);
+    m.multiplyMatrices(inv, hO.matrixWorld).decompose(t, q, s); t.sub(org.pos.get(hO)).multiplyScalar(esc).add(dst.pos.get(hD)); if (cai) { pesos.push(pq); quadris.push(t.clone()); altQ.push(cai.menor(W, t)); } else t.applyMatrix4(paiInv).toArray(pH, i * 3);
   }
-  if (cai) quadris.forEach((v, i) => { let s2 = 0; for (let j = -2; j <= 2; j++) s2 += altQ[Math.min(n - 1, Math.max(0, i + j))]; v.y -= (s2 / 5 - altQ[0]) * Math.min(1, i / 4); v.applyMatrix4(paiInv).toArray(pH, i * 3); });
+  const piso = cai ? cai.menor(dst.mundo, dst.pos.get(hD)) : 0; // onde as solas pisam em repouso
+  if (cai) quadris.forEach((v, i) => { let s2 = 0; for (let j = -2; j <= 2; j++) s2 += altQ[Math.min(n - 1, Math.max(0, i + j))]; v.y -= (s2 / 5 - altQ[0] * (1 - pesos[i]) - piso * pesos[i]) * Math.min(1, i / 4); v.applyMatrix4(paiInv).toArray(pH, i * 3); });
   ac.stop(); mx.uncacheRoot(org.raiz);
   for (const [o, q0] of org.local) o.quaternion.copy(q0);
   const tr = [...saida].map(([o, v]) => new THREE.QuaternionKeyframeTrack(THREE.PropertyBinding.sanitizeNodeName(o.name) + '.quaternion', tempos, v)); tr.push(new THREE.VectorKeyframeTrack(THREE.PropertyBinding.sanitizeNodeName(hD.name) + '.position', tempos, pH));
