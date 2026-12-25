@@ -1,0 +1,18 @@
+/personagens/pronto/*.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/personagens/pronto/rostos.bin
+  ! Cache-Control
+  Cache-Control: public, max-age=86400
+/personagens/pronto/pecas/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/personagens/pronto/texturas/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+/cenario/*.glb
+  ! Cache-Control
+  Cache-Control: public, max-age=604800
+/fauna/*
+  ! Cache-Control
+  Cache-Control: public, max-age=604800

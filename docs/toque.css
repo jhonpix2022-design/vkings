@@ -1,0 +1,37 @@
+/* Botões e painéis para celular e tablet. Aparece na tela só o que serve naquele momento. */
+.touch{--u:clamp(50px,15vmin,66px);--d:calc(16px + env(safe-area-inset-right,0px));--e:calc(18px + env(safe-area-inset-left,0px));--b:calc(16px + env(safe-area-inset-bottom,0px));--t:calc(12px + env(safe-area-inset-top,0px))}
+.touch #touch button{width:var(--u);height:var(--u);right:auto;bottom:auto;top:auto;left:auto;font-size:calc(var(--u)*.225);background:#0a0f14a6;border:1.5px solid #f3ead64d;text-shadow:0 1px 3px #000;transition:transform .08s,background .15s,opacity .2s}
+.touch #touch button:active,.touch #touch button.on{transform:scale(.92);background:#0a0f14e6}
+.touch #touch button[data-k=attack]{width:calc(var(--u)*1.42);height:calc(var(--u)*1.42);right:var(--d);bottom:var(--b);font-size:calc(var(--u)*.27);background:#a3211ad9;border-color:#ffb9a866}
+.touch #touch button[data-k=block]{right:calc(var(--d) + var(--u)*1.58);bottom:var(--b)}
+.touch #touch button[data-k=dodge]{right:calc(var(--d) + var(--u)*1.42);bottom:calc(var(--b) + var(--u)*1.12)}
+.touch #touch button[data-k=jump]{right:calc(var(--d) + var(--u)*.2);bottom:calc(var(--b) + var(--u)*1.56)}
+.touch #touch button[data-k=arco]{right:calc(var(--d) + var(--u)*2.72);bottom:var(--b);background:#5a3f1ebf}
+.touch #touch button[data-k=use]{display:none;right:calc(var(--d) + var(--u)*1.42);bottom:calc(var(--b) + var(--u)*2.26);width:calc(var(--u)*1.14);height:calc(var(--u)*1.14);background:var(--gold);color:#1c1206;text-shadow:none;border-color:#fff6;font-size:calc(var(--u)*.26)}
+.touch #touch button[data-k=prov]{right:calc(var(--d) + var(--u)*2.72);bottom:calc(var(--b) + var(--u)*1.24)}
+.touch.acao #touch button[data-k=use],.touch.bordo #touch button[data-k=use]{display:block}
+.touch.trato #touch :is([data-k=dodge],[data-k=arco],[data-k=jump]),.touch.bordo #touch :is([data-k=dodge],[data-k=arco]),.touch.nada #touch :is([data-k=block],[data-k=arco]),.touch.semarco #touch [data-k=arco]{display:none}
+.touch.trato #touch button[data-k=use]{bottom:calc(var(--b) + var(--u)*1.3)}.touch.trato #touch button[data-k=prov]{bottom:calc(var(--b) + var(--u)*1.36)}
+.come:not(.trato) #touch button[data-k=prov]::after{font-size:calc(var(--u)*.225)!important}
+/* canto de cima: Menu guarda Itens, Bando, Mapa e Amigos */
+.touch #touch :is([data-k=pause],[data-k=mais],[data-k=mochila],[data-k=bando],[data-k=mapa],[data-k=amigos]){width:auto;height:42px;min-width:64px;border-radius:21px;padding:0 14px;font-size:15px;top:var(--t);right:var(--d)}
+.touch #touch button[data-k=mais]{right:calc(var(--d) + 78px)}
+.touch #touch :is([data-k=mochila],[data-k=bando],[data-k=mapa],[data-k=amigos]){display:none;width:128px;height:46px;border-radius:12px;font-size:17px;background:#0a0f14e6}
+.touch.menuaberto #touch :is([data-k=mochila],[data-k=bando],[data-k=mapa],[data-k=amigos]){display:block}
+.touch #touch button[data-k=mochila]{top:calc(var(--t) + 52px);right:calc(var(--d) + 136px)}.touch #touch button[data-k=bando]{top:calc(var(--t) + 52px)}
+.touch #touch button[data-k=mapa]{top:calc(var(--t) + 106px);right:calc(var(--d) + 136px)}.touch #touch button[data-k=amigos]{top:calc(var(--t) + 106px)}
+.touch.menuaberto #touch :is([data-k=use],[data-k=prov],[data-k=jump]){opacity:.15}
+.touch #stick{left:var(--e);bottom:var(--b);width:calc(var(--u)*2.1);height:calc(var(--u)*2.1);background:#0a0f1466;border-color:#f3ead640}
+.touch #stick::before{content:"";position:absolute;inset:-34px;border-radius:50%}
+.touch #stick i{left:50%;top:50%;width:calc(var(--u)*.78);height:calc(var(--u)*.78);margin:calc(var(--u)*-.39) 0 0 calc(var(--u)*-.39);opacity:.72}
+/* vida e bolsa em cima, longe dos dedos */
+.touch #vit{top:var(--t);bottom:auto;left:var(--e);width:min(200px,27vw);gap:4px}.touch #vit .bar{height:15px}.touch #vit #st{height:10px}
+.touch #bolsa{top:calc(var(--t) + 34px);left:var(--e);bottom:auto;right:auto;gap:12px;font-size:14px}.touch #bolsa small{font-size:11px}.touch #bolsa span span{font-size:16px}.touch #bolsa>.zero{display:none}
+.touch #compass{width:min(400px,36vw)}.touch #goal{width:min(400px,38vw);font-size:16px;top:54px}
+.touch #trato{inset:calc(var(--t) + 80px) auto auto var(--e)}.touch #nau{top:calc(var(--t) + 82px);bottom:auto;left:var(--e);width:180px}
+.touch #honra{top:auto;bottom:14px;left:50%;translate:-50% 0;width:170px;text-align:center}.touch #nota{top:112px;left:50%;right:auto;bottom:auto;translate:-50% 0;max-width:40vw}
+.touch #ask{top:auto;bottom:18px;font-size:17px;padding:8px 16px;max-width:34vw;text-align:center}.touch #fala{bottom:64px;width:40vw}.touch #boss{bottom:70px;width:40vw}.touch #boss strong{font-size:24px}
+@media(max-height:500px) and (min-width:601px){.touch #trato .ex{left:170px;top:0}}
+@media(max-width:600px){.touch{--u:clamp(50px,14vw,62px)}.touch #vit{width:40vw}.touch #compass{top:calc(var(--t) + 82px);width:86vw}.touch #goal{top:calc(var(--t) + 126px);width:86vw}.touch #trato{inset:calc(var(--t) + 182px) auto auto var(--e)}.touch #nau{top:calc(var(--t) + 184px)}.touch #honra{bottom:auto;top:calc(var(--t) + 176px)}.touch #nota{top:calc(var(--t) + 186px);max-width:86vw}.touch #ask{bottom:calc(var(--b) + var(--u)*3.6);max-width:86vw;width:max-content}.touch #fala{bottom:calc(var(--b) + var(--u)*3.6 + 52px);width:88vw}.touch #boss{bottom:calc(var(--b) + var(--u)*4.3);width:84vw}
+.touch #touch button[data-k=arco]{right:calc(var(--d) + var(--u)*2.52);bottom:calc(var(--b) + var(--u)*1.72)}.touch #touch button[data-k=prov]{right:calc(var(--d) + var(--u)*2.68);bottom:calc(var(--b) + var(--u)*2.8)}.touch.trato #touch button[data-k=prov]{right:calc(var(--d) + var(--u)*.2);bottom:calc(var(--b) + var(--u)*1.6)}}
+.touch.menuaberto :is(#compass,#goal,#nota){opacity:0!important}

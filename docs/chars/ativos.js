@@ -8,7 +8,7 @@ const pesoTex = (t) => { const m = t.mipmaps; if (m?.length && m[0]?.data) retur
 // o gerador grava as coordenadas de textura divididas por 4 para caberem em 16 bits; aqui voltam a metros
 function abrirUV(g) { const f = new Set(); g.scene.traverse((o) => { const a = o.geometry?.attributes.uv; if (!a || !/^PBR_/.test(o.material.name) || !g.asset.extras?.uv4 || f.has(o.geometry)) return; f.add(o.geometry); const u = new Float32Array(a.count * 2); for (let i = 0; i < a.count; i++) { u[i * 2] = a.getX(i) * 4; u[i * 2 + 1] = a.getY(i) * 4; } o.geometry.setAttribute('uv', new THREE.BufferAttribute(u, 2)); }); return g; }
 export class Ativos {
-  constructor(renderer, { base = './personagens/pronto/', paralelo = 4, limiteMB = 380 } = {}) {
+  constructor(renderer, { base = './personagens/pronto/', paralelo = 6, limiteMB = matchMedia('(pointer:coarse)').matches ? 200 : 380 } = {}) {
     Object.assign(this, { base, paralelo, limite: limiteMB * 1048576, cache: new Map(), fila: [], ativos: 0, bytes: 0, relogio: 0 });
     this.ktx = new KTX2Loader().setTranscoderPath('./lib/jsm/libs/basis/').detectSupport(renderer);
     this.gltf = new GLTFLoader().setKTX2Loader(this.ktx).setMeshoptDecoder(MeshoptDecoder);
@@ -25,13 +25,14 @@ export class Ativos {
     this.fila.sort((a, b) => b.prioridade - a.prioridade);
     while (this.ativos < this.paralelo && this.fila.length) {
       const e = this.fila.shift(); this.ativos++;
-      this.sonda.then(() => /\.glb$/i.test(e.url) ? this.bruto(e.url).then((b) => b ? this.gltf.parseAsync(b, '') : this.gltf.loadAsync(this.base + e.url)).then(abrirUV) : this.textura(e.url)).then((r) => { e.valor = r; e.bytes = this.pesar(r); this.bytes += e.bytes; e.visto = ++this.relogio; e.ok(r); this.limpar(); }, (err) => { this.cache.delete(e.url); console.warn('Falha ao carregar', e.url, err?.message || err); e.no(err); }).finally(() => { this.ativos--; this.girar(); });
+      this.sonda.then(() => /\.glb$/i.test(e.url) ? this.bruto(e.url).then((b) => b ? this.gltf.parseAsync(b, '') : this.gltf.loadAsync(this.end(e.url))).then(abrirUV) : this.textura(e.url)).then((r) => { e.valor = r; e.bytes = this.pesar(r); this.bytes += e.bytes; e.visto = ++this.relogio; e.ok(r); this.limpar(); }, (err) => { this.cache.delete(e.url); console.warn('Falha ao carregar', e.url, err?.message || err); e.no(err); }).finally(() => { this.ativos--; this.girar(); });
     }
   }
   // versão empacotada (tools/empacotar.mjs): vários arquivos num só; cada pacote é baixado uma vez e fatiado
   async bruto(url) { const l = this.man?.pacotes?.[url]; if (!l) return null; const [n, ini, tam] = l; let p = (this.pacotes ||= new Map()).get(n);
-    if (!p) { p = fetch(this.base + n).then((r) => { if (!r.ok) throw new Error('pacote ' + r.status); return r.arrayBuffer(); }); p.catch(() => this.pacotes.delete(n)); this.pacotes.set(n, p); } return (await p).slice(ini, ini + tam); }
-  async textura(url) { const b = await this.bruto(url); if (b && /\.ktx2$/i.test(url)) return new Promise((ok, no) => this.ktx.parse(b, ok, no)); return /\.ktx2$/i.test(url) ? this.ktx.loadAsync(this.base + url) : new THREE.TextureLoader().loadAsync(this.base + url); }
+    if (!p) { p = fetch(this.base + n).then((r) => { if (!r.ok) throw new Error('pacote ' + r.status); return r.arrayBuffer(); }); p.catch(() => this.pacotes.delete(n)); this.pacotes.set(n, p); } const r = (await p).slice(ini, ini + tam); clearTimeout(p.fim); p.fim = setTimeout(() => this.pacotes.delete(n), 15000); /* solta a memória; se precisar de novo, vem do cache do navegador */ return r; }
+  end(url) { const v = this.man?.versoes?.[url]; return this.base + url + (v ? '?v=' + v : ''); } // o endereço muda quando o arquivo muda, então o navegador pode guardar para sempre
+  async textura(url) { const b = await this.bruto(url); if (b && /\.ktx2$/i.test(url)) return new Promise((ok, no) => this.ktx.parse(b, ok, no)); return /\.ktx2$/i.test(url) ? this.ktx.loadAsync(this.end(url)) : new THREE.TextureLoader().loadAsync(this.end(url)); }
   async local(buffer) { await this.sonda; return this.gltf.parseAsync(buffer, ''); }
   pesar(r) { if (r.isTexture) return pesoTex(r); let b = 0; const v = new Set(); r.scene.traverse((o) => { if (!o.isMesh) return; const g = o.geometry; if (!v.has(g)) { v.add(g); for (const a of [...Object.values(g.attributes), g.index]) { const d = a && (a.data?.array || a.array); if (d && !v.has(d)) { v.add(d); b += d.byteLength; } } } for (const k in o.material) { const t = o.material[k]; if (t?.isTexture && !v.has(t)) { v.add(t); b += pesoTex(t); } } }); return b; }
   reter(url) { const e = this.cache.get(url); if (e) { e.usos++; e.visto = ++this.relogio; } }

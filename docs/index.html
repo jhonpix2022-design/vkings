@@ -6,7 +6,7 @@
 <meta name="description" content="Jogo viking 3D no navegador: explore quatro reinos, navegue, lute e encontre outros jogadores.">
 <meta name="vkings:servidor" content="https://vkings-hrafnvik-sala.onrender.com">
 <meta name="vkings:contas" content="https://wyyeflmcobnvkzekyket.supabase.co/functions/v1/vkings">
-<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Alegreya+Sans:wght@400;500;700;800&family=Grenze+Gotisch:wght@500;700&display=swap">
 <style>
 :root{color-scheme:dark;--bone:#f3ead6;--dim:#cfc4ae;--blood:#b3261e;--gold:#e2a93b;--night:#0d141b}
@@ -98,6 +98,7 @@ section#loja{justify-content:flex-start;gap:12px;padding-block:clamp(14px,4vh,44
 #mochila .membro{display:flex;flex-wrap:nowrap}#mochila .membro span{flex:1;min-width:0;text-align:left}#mochila .membro button{flex:none;padding-inline:14px}
 @media(max-width:600px){section#loja .abas{flex-wrap:nowrap;overflow-x:auto}section#loja .abas button{flex:none}#mochila .membro{flex-wrap:nowrap}#mochila .foto{width:44px;height:44px}.foto{width:62px;height:62px}}
 </style>
+<link rel="stylesheet" href="./toque.css">
 <script type="importmap">{"imports":{"three":"./lib/build/three.module.js","three/addons/":"./lib/jsm/"}}</script>
 </head>
 <body>
@@ -125,7 +126,7 @@ section#loja{justify-content:flex-start;gap:12px;padding-block:clamp(14px,4vh,44
 </div>
 <div id="touch">
   <div id="stick"><i></i></div>
-  <button data-k="attack">Atacar</button><button data-k="block">Escudo</button><button data-k="dodge">Rolar</button><button data-k="jump">Pular</button><button data-k="use">Usar</button><button data-k="prov">Provocar</button><button data-k="arco">Arco</button><button data-k="mapa">Mapa</button><button data-k="bando">Bando</button><button data-k="mochila">Itens</button><button data-k="amigos">Amigos</button><button data-k="pause">Pausa</button>
+  <button data-k="attack">Atacar</button><button data-k="block">Escudo</button><button data-k="dodge">Rolar</button><button data-k="jump">Pular</button><button data-k="use">Usar</button><button data-k="prov">Provocar</button><button data-k="arco">Arco</button><button data-k="mapa">Mapa</button><button data-k="bando">Bando</button><button data-k="mochila">Itens</button><button data-k="amigos">Amigos</button><button data-k="mais" aria-expanded="false">Menu</button><button data-k="pause">Pausa</button>
 </div>
 <section class="screen" id="amigos" hidden><h2>Jogar junto</h2><p class="ouro"></p><div class="itens"></div><div class="conversa"></div><form autocomplete="off"><input type="text" id="a-fala" maxlength="120" placeholder="Escreva para quem está jogando" aria-label="Mensagem"><button type="submit">Falar</button></form><div class="row gestos"><button data-a="g:acena">Acenar</button><button data-a="g:brinda">Brindar</button><button data-a="g:calma">Pedir calma</button></div><div class="row"><button data-a="convite" hidden>Copiar link deste mundo</button><button data-a="rosto">Trocar rosto e cabelo</button></div><div class="row"><button class="main" data-a="fechar">Fechar</button></div></section>
 <section class="screen" id="loja" hidden><h2></h2><p class="ouro"></p><div class="abas" hidden></div><div class="itens"></div><div class="row"><button class="main" data-i="sair">Fechar</button></div></section>
@@ -154,7 +155,7 @@ section#loja{justify-content:flex-start;gap:12px;padding-block:clamp(14px,4vh,44
   <h1 id="mt">Hrafnvik</h1>
   <p id="mp">Quatro reinos com rei, praça e estaleiro, um mar cheio de piratas e amigos que podem trair. Em Hrafnvik os mortos não descansam: acenda as três fogueiras e mande o Jarl de volta ao túmulo. Junte seu bando, de heróis ou de vilões. Quem morre com história acorda em Valhalla.</p>
   <div id="load"><i></i></div>
-  <div class="row" id="btns" hidden><button class="main" id="go">Começar a saga</button><button id="fresh" hidden>Nova saga</button><button id="quem" hidden></button></div>
+  <div class="row" id="btns" hidden><button class="main" id="go">Jogar agora</button><button id="fresh" hidden>Nova saga</button><button id="quem" hidden></button></div>
   <p id="sala"></p>
   <p id="cred" style="font-size:12px;opacity:.6"><a href="./LICENCA-Ossada.txt" target="_blank" rel="noopener" style="color:inherit">Créditos da ossada: BodyParts3D © DBCLS, open-anatomy-3d (CC BY 4.0)</a></p>
   <dl class="keys pc">

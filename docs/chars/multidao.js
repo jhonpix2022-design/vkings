@@ -50,6 +50,7 @@ export class Populacao {
   novo(id, x, z, extra) { const n = { id, x, z, y: this.altura(x, z), yaw: Math.random() * 6.28, clip: 'parado', ini: this.t - Math.random() * 3, vel: 1, esc: 0.94 + Math.random() * 0.12, espera: Math.random() * 6, casa: [x, z], raio: 12, hp: 100, vivo: true, ...extra }; this.npcs.push(n); return n; }
   async cidade(ids, qtd, cx, cz, raio) { const ok = ids.filter((i) => this.sis.corpoDe(i)); if (!ok.length) return 0; await Promise.all(ok.map((i) => this.lote(i, qtd + 8))); for (let k = 0, g = 0; k < qtd && g < qtd * 20; g++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * raio, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!this.livre(x, z)) continue; this.novo(ok[k++ % ok.length], x, z, { modo: 'cidade', raio: Math.min(raio, 14) }); } return qtd; }
   async batalha(idsA, idsB, qtd, cx, cz) { for (const [t, ids] of [[0, idsA], [1, idsB]]) { const ok = ids.filter((i) => this.sis.corpoDe(i)); if (!ok.length) return 0; await Promise.all(ok.map((i) => this.lote(i, qtd * 2 + 8))); const col = Math.ceil(Math.sqrt(qtd * 2.4)); for (let k = 0; k < qtd; k++) this.novo(ok[k % ok.length], cx + (k % col - col / 2) * 1.5 + Math.random() * 0.5, cz + (t ? 1 : -1) * (12 + Math.floor(k / col) * 1.6), { modo: 'batalha', time: t, yaw: t ? Math.PI : 0, recarga: Math.random(), espera: 0 }); } return qtd * 2; }
+  falta(n) { return !n.p && !this.prontos.has(n.id); } // o corpo desta pessoa ainda está sendo baixado
   clip(n, c, vel = 1) { if (n.clip !== c) { n.clip = c; n.ini = this.t - (c === 'morte' || c === 'ataque1' ? 0 : Math.random()); n.troca = true; } n.vel = vel; }
   celula(x, z) { return (Math.floor(x / 4) + 5000) * 10000 + Math.floor(z / 4) + 5000; }
   decidir(n) {
@@ -68,7 +69,7 @@ export class Populacao {
     this.t += dt; tempo.value = this.t; const G = this.grade; G.clear(); this.vivosPor = [[], []]; for (const n of this.npcs) { const k = this.celula(n.x, n.z); let l = G.get(k); if (!l) G.set(k, l = []); l.push(n); if (n.vivo && n.time !== undefined) this.vivosPor[n.time].push(n); }
     const N = 6; this.fatia = (this.fatia + 1) % N; for (let i = this.fatia; i < this.npcs.length; i += N) if (this.npcs[i].vivo) this.decidir(this.npcs[i]); // cada NPC pensa 1 vez a cada 6 quadros
     this.f.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const c = camera.position, vis = [];
-    this.npcs = this.npcs.filter((n) => { this.mover(n, dt); n.d = Math.hypot(n.x - c.x, n.z - c.z, n.y + 1 - c.y); if (n.fim && this.t > n.fim) { this.rebaixar(n); return false; } this.s.center.set(n.x, n.y + 1, n.z); this.s.radius = 2; n.vis = !n.oculto && n.d < this.longe && this.f.intersectsSphere(this.s); if (n.vis) vis.push(n); return true; });
+    this.npcs = this.npcs.filter((n) => { this.mover(n, dt); n.d = Math.hypot(n.x - c.x, n.z - c.z, n.y + 1 - c.y); if (n.fim && this.t > n.fim) { this.rebaixar(n); return false; } this.s.center.set(n.x, n.y + 1, n.z); this.s.radius = 2; n.vis = !n.oculto && !this.falta(n) && n.d < this.longe && this.f.intersectsSphere(this.s); if (n.vis) vis.push(n); return true; });
     vis.sort((a, b) => a.d - b.d); const escolhidos = new Set(vis.slice(0, this.detalhados).filter((n) => n.d < this.perto)); for (const l of this.prontos.values()) l.zerar(); this.nLote = 0; this.nDet = 0;
     for (const n of this.npcs) if (n.p && !escolhidos.has(n) && (n.d > this.perto * 1.15 || !n.vis || escolhidos.size >= this.detalhados)) this.rebaixar(n);
     for (const n of vis) {
@@ -78,7 +79,7 @@ export class Populacao {
     }
     for (const l of this.prontos.values()) l.enviar();
   }
-  async promover(n) { this.livres ||= new Map(); const pool = this.livres.get(n.id); let p = pool?.pop(); if (!p) p = await this.sis.criar(n.id, { nivel: 2 }).catch(() => null); if (!p) { n.vindo = false; return; } this.vestiu?.(n, p); await p.preparar(n.clip); n.vindo = false; if (!this.npcs.includes(n) || n.d > this.perto * 1.2) { this.guardar(n.id, p); return; } p.raiz.scale.setScalar(n.esc); p.dito = null; this.cena.add(p.raiz); n.p = p; }
+  async promover(n) { this.livres ||= new Map(); const pool = this.livres.get(n.id); let p = pool?.pop(); if (!p) p = await this.sis.criar(n.id, { nivel: 2 }).catch(() => null); if (!p) { n.vindo = false; return; } this.vestiu?.(n, p); await p.preparar(n.clip); await this.sis.mat.prontas(); n.vindo = false; if (!this.npcs.includes(n) || n.d > this.perto * 1.2) { this.guardar(n.id, p); return; } p.raiz.scale.setScalar(n.esc); p.dito = null; this.cena.add(p.raiz); n.p = p; }
   rebaixar(n) { if (!n.p) return; const p = n.p; n.p = null; p.raiz.removeFromParent(); this.guardar(n.id, p); }
   guardar(id, p) { this.livres ||= new Map(); const l = this.livres.get(id) || this.livres.set(id, []).get(id); if (l.length < 8) { l.push(p); p.visivel = false; } else p.descartar(); }
   limpar() { this.npcs.forEach((n) => this.rebaixar(n)); this.npcs = []; for (const l of this.livres?.values() || []) l.forEach((p) => p.descartar()); this.livres?.clear(); for (const l of this.prontos.values()) l.descartar(); this.prontos.clear(); this.lotes.clear(); this.nLote = this.nDet = 0; }

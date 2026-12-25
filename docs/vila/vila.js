@@ -27,6 +27,7 @@ export class Mapa { // caminhos dentro da vila: grade de 0,75 m e busca A*
   }
 }
 
+let ultimaFolga = 0; const folga = async () => { if (performance.now() - ultimaFolga < 10) return; await new Promise((ok) => setTimeout(ok, 0)); ultimaFolga = performance.now(); }; // devolve a vez ao quadro sem atrasar a fila
 export class Vila extends Populacao {
   constructor(sis, G, op) { super(sis, G.scene, op); Object.assign(this, { G, cen: G.cen, crime: { n: 0, t: 0 }, alarme: 0, rodas: [], ultimo: {}, foco: null, papo: null, legendaAte: 0, prontoParaFoco: 0, espera: {}, perto: 26, F }); }
   async nascer(ids) {
@@ -46,11 +47,15 @@ export class Vila extends Populacao {
     if (U) this.montarCidade?.(U, posto, V, 'hrafnvik'); this.nomeReino = 'Hrafnvik';
     for (const p of P) { const q = this.altura(p.x, p.z); if (q < 0.2) p.dono = 'agua'; }
     const X = U ? this.corteza?.() || {} : {}, nomes = [...new Set([...ids, ...GUARDAS, ...Object.keys(X)])].filter((i) => this.sis.corpoDe(i)); await carregarRostos(this.sis.at); this.guardas = new Set([...GUARDAS, ...Object.keys(X).filter((i) => X[i].guarda)]);
-    await Promise.all(nomes.map((i) => this.lote(i, 3))); const sexo = new Set();
+    this.emChegada = true;
     for (const id of nomes) { const f = POR_ID.get(id), g = GUARDAS.includes(id), m = G.save.mem?.[id] || [0, 0, 0], n = this.novo(id, 0, 0, { nome: f.nome.split(' ').at(-1), nomeTodo: f.nome, guarda: g, trab: g ? 'guarda' : TRABALHO[id], sx: f.sexo, mem: m, hp: 100, fase: 'livre', passo: id.length + R() < 8.5 ? 'caminhada' : sort(['caminhada', 'caminhada3', 'caminhada']), ritmo: 1.15 + R() * 0.35, esc: 1, alvoV: new THREE.Vector3(), prazo: 0, sauda: -99, modo: 'vila', ...X[id] });
       if (g) { const w = POR_ID.get(id); n.nome = w.nome.split(' ')[0]; } else if (X[id]?.nome) n.nome = X[id].nome; else if (id === 'npcs-30') n.nome = 'Unnur'; n.v = 0; this.escolher(n, true); }
-    // os clipes de cada tipo de corpo são convertidos agora, na tela de carregamento, e não no meio do jogo
-    for (const n of this.npcs) { const k = POR_ID.get(n.id).pecas.corpo + (n.guarda ? POR_ID.get(n.id).estilo : ''); if (sexo.has(k)) continue; sexo.add(k); const p = await this.sis.criar(n.id, { nivel: 2 }); this.vestiu(n, p); for (const a of ACOES_VILA) await p.preparar(a); this.guardar(n.id, p); }
+  }
+  // os corpos chegam em segundo plano, com a tela inicial já aberta: primeiro quem está perto do jogador
+  async completar(perto) {
+    const fila = [...new Set(this.npcs.map((n) => n.id))], de = (i) => { const p = perto(), n = this.npcs.find((x) => x.id === i); return n ? dist(n, p) : 1e9; }, um = async () => { while (fila.length) { fila.sort((a, b) => de(a) - de(b)); await this.lote(fila.shift(), 3).catch(() => 0); await folga(); } }; await Promise.all([um(), um(), um()]); this.emChegada = false;
+    // os clipes de cada tipo de corpo são convertidos agora, e não no meio de uma cena
+    const sexo = new Set(); for (const n of [...this.npcs]) { const k = POR_ID.get(n.id).pecas.corpo + (n.guarda ? POR_ID.get(n.id).estilo : ''); if (sexo.has(k)) continue; sexo.add(k); const p = await this.sis.criar(n.id, { nivel: 2 }); this.vestiu(n, p); for (const a of ACOES_VILA) { await p.preparar(a); await folga(); } this.guardar(n.id, p); }
   }
   lote(id, max) { if (!this.lotes.has(id)) this.lotes.set(id, Lote.criar(this.sis, this.cena, id, max, 2, [...QUADROS, 'sentado', 'varre', 'martela', 'racha', 'conversa1', 'ouve', 'danca', 'brinda'], !this.guardas?.has(id)).then((l) => { if (l) this.prontos.set(id, l); return l; })); return this.lotes.get(id); }
 
@@ -131,7 +136,7 @@ export class Vila extends Populacao {
   // ---------- cumprimentar, conversar, provocar ----------
   opcoes(n) { const p = this.papo; if (p?.n === n) return p.ocupado > this.t ? [] : [p.etapa === 0 && !['loja', 'rei', 'navio', 'ambulante', 'trapaca'].includes(p.serv) ? 'Conversar' : p.serv && !p.usou ? { cura: 'Pedir ajuda com as feridas', loja: 'Negociar', rei: 'Falar com o trono', bebida: 'Pedir hidromel', fio: 'Armas, escudos e afiação', ambulante: 'Ver a mercadoria', trapaca: 'Ver as relíquias', navio: 'Ver barcos e navios', pao: 'Comprar comida', peixe: 'Peixes e redes', pele: 'Couros e peles' }[p.serv] : 'Despedir-se', 'Provocar']; if (this.crime.n && n.guarda) return ['Render-se', null]; return [n.irrita ? 'Pedir desculpas' : 'Cumprimentar', 'Provocar']; }
   focar(livre) {
-    const { G } = this, pl = G.pl, fx = -Math.sin(G.cam.yaw), fz = -Math.cos(G.cam.yaw); let m = null, md = 1.6; if (livre && !pl.dead && !G.enemies.some((e) => e.alive && !['buried', 'idle', 'dead'].includes(e.state) && e.dist < 12)) for (const n of this.npcs) { if (n.oculto || n.fase === 'foge' || n.fase === 'escapa' || n.fase === 'caido' || (n.fase === 'lei' && this.crime.n !== 1)) continue; const dx = n.x - pl.pos.x, dz = n.z - pl.pos.z, d = Math.hypot(dx, dz); if (d > (this.papo?.n === n ? 5 : 3.6) || d < 0.01) continue; const a = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d))), q = a + d * 0.22 - (n === this.foco ? 0.35 : 0); if (q < md && (a < 0.95 || d < 1.6)) { md = q; m = n; } }
+    const { G } = this, pl = G.pl, fx = -Math.sin(G.cam.yaw), fz = -Math.cos(G.cam.yaw); let m = null, md = 1.6; if (livre && !pl.dead && !G.enemies.some((e) => e.alive && !['buried', 'idle', 'dead'].includes(e.state) && e.dist < 12)) for (const n of this.npcs) { if (n.oculto || this.falta(n) || n.fase === 'foge' || n.fase === 'escapa' || n.fase === 'caido' || (n.fase === 'lei' && this.crime.n !== 1)) continue; const dx = n.x - pl.pos.x, dz = n.z - pl.pos.z, d = Math.hypot(dx, dz); if (d > (this.papo?.n === n ? 5 : 3.6) || d < 0.01) continue; const a = Math.acos(Math.max(-1, Math.min(1, (dx * fx + dz * fz) / d))), q = a + d * 0.22 - (n === this.foco ? 0.35 : 0); if (q < md && (a < 0.95 || d < 1.6)) { md = q; m = n; } }
     if (this.papo) m = this.papo.n; else if (livre && this.fixoAte > this.t && dist(this.fixo, pl.pos) < 5 && !['foge', 'caido'].includes(this.fixo.fase)) m = this.fixo; this.foco = m; const ex = m && this.G.lacos?.extras(m, this) || []; G.hud.trato(m && { nome: m.nomeTodo, op: this.opcoes(m), rel: this.rel(m), est: G.lendas?.estima(m), ex: ex.map((e) => e.t), conf: m && this.G.lacos?.confianca(m, this) });
     if (!m) return; const [a, b] = this.opcoes(m); if (a && G.input.take('use')) this.agir(m, a); else if (b && G.input.take('prov')) this.provocar(m); else for (let i = 0; i < ex.length; i++) if (G.input.take('op' + (i + 1))) { ex[i].f(); break; }
   }
