@@ -8,7 +8,7 @@ export async function prepararElenco(G, renderer, { ajustar, heightAt, slopeAt, 
   const e = await montar(renderer, { ajustar }), { sis, ac, mat } = e, m = G.models, papel = {}; G.elenco = e;
   for (const p of ['jogador', 'minion', 'warrior', 'jarl']) if (sis.situacao(ELENCO[p]) !== 'aguardando') papel[p] = ELENCO[p]; const vila = ELENCO.vila.filter((i) => sis.situacao(i) !== 'aguardando');
   e.papel = papel; e.vila = vila; const usar = Object.keys(papel).length || vila.length; if (!usar) { e.quadro = () => {}; return e; }
-  await e.iniciar(); await Promise.all(Object.values(papel).map((i) => sis.precarregar(i).catch(() => 0)));
+  sis.solo = heightAt; await e.iniciar(); await Promise.all(Object.values(papel).map((i) => sis.precarregar(i).catch(() => 0)));
   const clipes = (rig, lista) => lista.map((c) => ac.adaptar({ clip: c, rig: ac.base.rig }, rig)); // mesmos nomes e tempos: a mecânica não muda
   const ALT = { jogador: 1.9 / 0.88, minion: 2, warrior: 2.05, jarl: 2.05 };
   const vestir = (p, k) => { const f = ALT[k] / p.altura; p.raiz.children[0].scale.multiplyScalar(f); p.raiz.children[0].position.multiplyScalar(f); const w = new THREE.Group(); w.add(p.raiz); p.externo = true; w.userData.personagem = p; return w; };

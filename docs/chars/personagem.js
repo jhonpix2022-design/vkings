@@ -4,10 +4,13 @@ import * as THREE from 'three';
 import { clone as clonar } from 'three/addons/utils/SkeletonUtils.js';
 import { Rig, fecharMao, UMA_VEZ } from './animacao.js';
 import { POR_ID } from './catalogo.js';
-import { Vida } from './vida.js';
+import { Vida } from './vida.js'; import { Chao } from './chao.js';
+export const ESCUDO = 0.72; // tamanho dos escudos em relação ao modelo original (92 cm): 66 cm de lado a lado
+const MENOR = new THREE.Matrix4().makeScale(ESCUDO, ESCUDO, 0.95);
 
 export const SOCKET = { rosto: 'head', cabelo: 'head', barba: 'head', elmo: 'head', torso: 'chest', capa: 'chest', costas: 'chest', cintura: 'hips', bracos: 'lowerArmL', pernas: 'hips', pes: 'footL', mao_d: 'handR', mao_e: 'handL' };
 const ESCONDE = { rosto: /corpo_cabeca/i, torso: /corpo_torso/i, bracos: /corpo_bracos/i, pernas: /corpo_pernas/i, pes: /corpo_pes/i, elmo: /^$/ };
+const SENTA = /^sent|rema|leme|nada|boia|morte/; // posturas em que os pés não procuram o chão
 export const DIST = [11, 26, 55]; // metros em que o detalhe cai para o nível 1, 2 e 3
 
 // Um arquivo (com seus LODs), compartilhado por todos os personagens que o usam
@@ -37,7 +40,7 @@ export class Personagem {
       cena.traverse((o) => {
         if (!o.isMesh) return; const vc = !!o.geometry.attributes.color, mat = Array.isArray(o.material) ? o.material.map((m) => this.sis.mat.de(m, cor, vc)) : this.sis.mat.de(o.material, cor, vc); let m;
         if (o.isSkinnedMesh) { m = new THREE.SkinnedMesh(o.geometry, mat); m.bind(this.esqueleto(o.skeleton), o.bindMatrix); this.corpo.add(m); }
-        else { m = new THREE.Mesh(o.geometry, mat); let pai = o.parent; if (slot === 'corpo') { while (pai && !this.ossos.has(pai.name)) pai = pai.parent; const alvo = (pai && this.ossos.get(pai.name)) || this.corpo; m.applyMatrix4((pai || cena).matrixWorld.clone().invert().multiply(o.matrixWorld)); alvo.add(m); } else { m.applyMatrix4(o.matrixWorld); this.encaixe(slot).add(m); } }
+        else { m = new THREE.Mesh(o.geometry, mat); let pai = o.parent; if (slot === 'corpo') { while (pai && !this.ossos.has(pai.name)) pai = pai.parent; const alvo = (pai && this.ossos.get(pai.name)) || this.corpo; m.applyMatrix4((pai || cena).matrixWorld.clone().invert().multiply(o.matrixWorld)); alvo.add(m); } else { m.applyMatrix4(slot === 'mao_e' && p.nome.startsWith('escudo') ? MENOR.clone().multiply(o.matrixWorld) : o.matrixWorld); this.encaixe(slot).add(m); } }
         m.name = o.name; m.userData = { ...o.userData, n, slot }; m.frustumCulled = false; m.castShadow = n < 3 && !/cilios|olhos/.test(o.name); m.receiveShadow = true; m.visible = false; this.malhas.push(m);
       });
     }
@@ -66,6 +69,7 @@ export class Personagem {
     const usa = new Map([...tem].map(([s, c]) => [s, [...c].sort((a, b) => Math.abs(a - this.nivel) - Math.abs(b - this.nivel) || b - a)[0]])); const tapa = [...this.pecas].filter(([, p]) => !/^trapos/.test(p.nome)).map(([s]) => ESCONDE[s]).filter(Boolean), ne = this.pecas.get('elmo')?.nome || '', elmo = /fechado/i.test(ne), topo = !!ne && !/^coroa/.test(ne);
     for (const m of this.malhas) { const u = m.userData; m.visible = usa.get(u.slot) === u.n && !(u.slot === 'corpo' && tapa.some((r) => r.test(m.name))) && !(u.slot === 'cabelo' && (elmo || (topo && /topo/.test(m.name)))) && !this.oculta?.has(u.slot); }
   }
+  get chao() { return this._chao ||= new Chao(this); }
   viver() { return this.vida ||= new Vida(this); } // liga olhar, piscadas e fala
   async preparar(...acoes) { await Promise.all(acoes.map(async (a) => { const k = this.estilo + '/' + a; if (this.acoes.has(k)) return; const c = await this.sis.acervo.clipe(this.rig, this.estilo, a, this.pecas.get('corpo').modelo.clipes); if (c) this.acoes.set(k, this.mx.clipAction(c)); })); }
   async tocar(acao, { vel = 1, fade = 0.2, repetir = !UMA_VEZ.has(acao) } = {}) {
@@ -74,7 +78,7 @@ export class Personagem {
   }
   atualizar(dt, dist, vies = 1) { // troca de LOD com folga de 12% (evita piscar) e animação menos frequente ao longe
     const d = dist / vies / Math.max(1, this.altura / 1.8); let n = 0; while (n < 3 && d > DIST[n] * (this.nivel > n ? 0.88 : 1)) n++; this.lod(n); if (this.externo) return;
-    this.resto += dt; if (!this.visivel) return; const cada = [1, 1, 2, 4][n]; if (++this.salto % cada) return; this.vida?.antes(); this.mx.update(this.resto); if (this.vida && n < 3) this.vida.depois(this.resto, this.raiz.rotation.y, this.raiz.position, dist < 9); this.resto = 0;
+    this.resto += dt; if (!this.visivel) return; const cada = [1, 1, 2, 4][n]; if (++this.salto % cada) return; this.vida?.antes(); this.mx.update(this.resto); if (this.vida && n < 3) { this.vida.modo = n < 2 && !SENTA.test(this.querer) ? 'pe' : null; this.vida.depois(this.resto, this.raiz.rotation.y, this.raiz.position, dist < 9); } this.resto = 0;
   }
   descartar() { this.morto = true; this.mx.stopAllAction(); for (const p of new Set([...this.pecas.values()].map((x) => x.modelo))) p.sair(this); for (const s of this.esqs.values()) s.dispose(); this.raiz.removeFromParent(); this.sis.vivos.delete(this); }
 }

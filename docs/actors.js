@@ -142,7 +142,7 @@ export class Player {
   viver(dt) { // olhar e rosto do jogador
     const pp = this.o.userData.personagem; if (!pp) return; const G = this.G, v = this.vida ||= pp.viver(), n = G.vila?.papo?.n || G.vila?.foco, e = [...G.enemies, ...(G.fauna?.hostis() || [])].filter((q) => q.alive && q.state !== 'buried' && q.dist < 9).sort((a, b) => a.dist - b.dist)[0], alvo = this.dead || this.state === 'dodge' ? null : e ? { x: e.pos.x, y: e.pos.y + e.tall * 0.8, z: e.pos.z } : n ? { x: n.x, y: n.y + 1.6, z: n.z } : null;
     if (alvo) v.alvo = alvo; else if (this.dead) v.alvo = null; else { const a = G.cam.yaw + Math.PI, d = turn(this.yaw, a, 1) - this.yaw, k = Math.abs(d) < 1.6 ? d : 0; v.alvo = { x: this.pos.x + Math.sin(this.yaw + k) * 9, y: this.pos.y + 1.6 - Math.sin(G.cam.pitch - 0.2) * 3, z: this.pos.z + Math.cos(this.yaw + k) * 9 }; }
-    v.dorme = this.dead; v.humor = this.state === 'attack' || this.state === 'block' ? -1 : 0; v.grito = this.state === 'attack' ? 0.45 : this.state === 'hit' ? 0.6 : 0; v.depois(dt, this.yaw, this.pos, true);
+    v.dorme = this.dead; v.humor = this.state === 'attack' || this.state === 'block' ? -1 : 0; v.grito = this.state === 'attack' ? 0.45 : this.state === 'hit' ? 0.6 : 0; v.modo = this.molhado ? null : this.dead ? 'chao' : this.ground && !['bordo', 'carona', 'nada', 'dodge'].includes(this.state) ? 'pe' : null; v.depois(dt, this.yaw, this.pos, true);
   }
   update(dt) {
     const { G } = this, I = G.input, p = this.pos; this.t += dt; this.inv -= dt; this.buf -= dt; this.stWait -= dt;
@@ -288,7 +288,7 @@ export class Draugr {
       this.kv.multiplyScalar(Math.exp(-dt * 7)); pos.y = lerp(pos.y, heightAt(pos.x, pos.z), 1 - Math.exp(-dt * 20));
       if (face !== null) this.yaw = turn(this.yaw, face, 1 - Math.exp(-dt * 8));
     }
-    this.o.rotation.y = this.yaw; this.an.mx.update(dt);
+    this.o.rotation.y = this.yaw; const pp = this.o.userData.personagem, ch = pp && this.dist < 26 ? pp.chao : null; ch?.antes(); this.an.mx.update(dt); ch?.depois(dt, pos, this.yaw, !this.alive ? 'chao' : this.state !== 'rise' && !this.jump ? 'pe' : null);
   }
   strike(force) {
     const L = this.kind === 'jarl' ? ['1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop', ...(this.half ? ['2H_Melee_Attack_Spin'] : [])] : ['1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Diagonal'];

@@ -27,7 +27,7 @@ const qa = new THREE.Quaternion(), qb = new THREE.Quaternion(), qc = new THREE.Q
 const PARTES = [['chest', 0.22, 0.1], ['neck', 0.33, 0.35], ['head', 0.45, 0.55]];
 export class Vida {
   constructor(p) { this.p = p; this.yaw = this.pitch = 0; this.pisca = Math.random() * 3; this.fecho = 0; this.f = [0, 0, 0, 0]; this.humor = 0; this.fala = 0; this.t = Math.random() * 50; this.salvos = []; this.alvo = null; this.sim = 0; this.nao = 0; this.vaga = 0; this.vy = 0; this.vp = 0; this.feitas = new WeakSet(); }
-  antes() { for (const [o, q] of this.salvos) o.quaternion.copy(q); this.salvos.length = 0; } // devolve os ossos ao que a animação escreveu
+  antes() { this.p.chao.antes(); for (const [o, q] of this.salvos) o.quaternion.copy(q); this.salvos.length = 0; } // devolve os ossos ao que a animação escreveu
   depois(dt, yawCorpo, pos, perto) {
     this.t += dt; const { rig } = this.p; let y = 0, x = 0;
     if (this.alvo) { const dx = this.alvo.x - pos.x, dz = this.alvo.z - pos.z; y = Math.atan2(dx, dz) - yawCorpo; y = Math.atan2(Math.sin(y), Math.cos(y)); x = Math.atan2(pos.y + this.p.altura * 0.92 * (this.baixo || 1) - this.alvo.y, Math.hypot(dx, dz)); if (Math.abs(y) > 2) y = x = 0; y = THREE.MathUtils.clamp(y, -1.25, 1.25); x = THREE.MathUtils.clamp(x, -0.5, 0.6); }
@@ -37,7 +37,7 @@ export class Vida {
     const P = this.pitch + bal + (this.sim ? Math.sin(this.sim * 11) * 0.16 * Math.min(1, this.sim * 2) : 0), G = this.yaw + (this.nao ? Math.sin(this.nao * 10) * 0.28 * Math.min(1, this.nao * 2) : 0) + (falando ? Math.sin(this.t * 1.7) * 0.05 : 0), res = Math.sin(this.t * 1.5) * 0.012;
     qc.setFromAxisAngle(Y, rig.giro + yawCorpo); va.copy(X).applyQuaternion(qc.setFromAxisAngle(Y, yawCorpo + this.yaw)); const lado = va.clone(), frente = Z.clone().applyQuaternion(qc);
     for (const [n, ky, kp] of PARTES) { const o = rig.mapa.get(n); if (!o) continue; this.salvos.push([o, o.quaternion.clone()]); o.parent.getWorldQuaternion(qa); qb.setFromAxisAngle(Y, G * ky).multiply(qc.setFromAxisAngle(lado, P * kp + (n === 'chest' ? res : -res))); if (n === 'head') qb.multiply(qc.setFromAxisAngle(frente, Math.sin(this.t * 0.6) * 0.03 + bal * 0.6)); o.quaternion.premultiply(qa.clone().invert().multiply(qb).multiply(qa)); } // gira no espaço do mundo, em volta do pescoço
-    if (perto) this.rosto(dt);
+    this.p.chao.depois(dt, pos, yawCorpo, this.modo); if (perto) this.rosto(dt);
   }
   rosto(dt) {
     if (!rostos) return; const { p } = this, nome = p.pecas.get('rosto')?.nome; if (!nome || !rostos.ix[nome]) return;

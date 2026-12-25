@@ -15,7 +15,7 @@ const LUZES = {
   fio: (f) => trocar(trocar(f, '#include <normal_fragment_begin>', C.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')), '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=.35;'),
   fiocapa: (f) => trocar(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=.35;'),
   // metal: o céu reflete quase neutro (aço cinza, não azul) e as reentrâncias escurecem
-  metal: (f) => trocar(f, '#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float cz=dot(reflectedLight.indirectSpecular,vec3(.3,.55,.15));cz*=mix(.55,1.,smoothstep(.15,1.1,cz));reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,cz*mix(vec3(1.05,1.,.93),material.specularColor/max(1e-3,max(material.specularColor.r,max(material.specularColor.g,material.specularColor.b))),.75),.72);}'),
+  metal: (f) => trocar(f, '#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float cz=dot(reflectedLight.indirectSpecular,vec3(.3,.55,.15));cz*=mix(.55,1.,smoothstep(.15,1.1,cz));reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,cz*mix(vec3(1.05,1.,.93),material.specularColor/max(1e-3,max(material.specularColor.r,max(material.specularColor.g,material.specularColor.b))),.75),.72);vec3 sd=reflectedLight.directSpecular;reflectedLight.directSpecular=sd/(1.+max(sd.r,max(sd.g,sd.b))*.7);}'),
   // pano: dobras largas somadas à trama e felpa que clareia o contorno
   tecido: (f) => trocar(trocar(trocar(f, '#include <common>', '#include <common>\nuniform sampler2D uDobN,uDobO;uniform float uDob;'), '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef USE_NORMALMAP_TANGENTSPACE

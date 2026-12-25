@@ -5,7 +5,7 @@ import { Draugr } from '../actors.js';
 import { Flechas } from './flechas.js'; import { Fauna, ESPECIE } from './fauna.js'; import { Frota, PIRATAS, CAPITAO } from './navio.js'; import { Reino, POVO } from './gente.js';
 import * as obras from '../cenario/obras.js';
 import { itensEstaleiro, ficha } from './estaleiro.js'; import { Lacos } from './lacos.js'; import { Oceano, MARINHO, PEIXE } from './oceano.js'; import { Pesca } from './pesca.js';
-import { Arsenal, FORJA, COURO, ARMAZEM, FACAS, ABAS, ITENS, foto, compara } from './arsenal.js'; import { Lendas } from './lenda.js'; import { Valhalla } from './valhalla.js'; import { Rua } from './rua.js'; import { Juntos } from './juntos.js';
+import { Arsenal, FORJA, COURO, ARMAZEM, FACAS, ABAS, ITENS, foto, compara } from './arsenal.js'; import { Lendas } from './lenda.js'; import { Valhalla } from './valhalla.js'; import { Rua } from './rua.js'; import { Juntos } from './juntos.js'; import { Vitrine } from './vitrine.js';
 const $ = (s) => document.querySelector(s), R = Math.random, dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), rumo8 = (dx, dz) => ['norte', 'nordeste', 'leste', 'sudeste', 'sul', 'sudoeste', 'oeste', 'noroeste'][Math.round(((Math.atan2(dx, -dz) * 57.3 + 360) % 360) / 45) % 8];
 export const BOLSA = { ouro: 25, flechas: 15, carne: 0, peles: {}, casco: 100, vela: 0, arcos: 0, aco: 0, feitos: { peles: 0, piratas: 0, feras: 0, mortos: 0 }, pedidos: {}, reino: null, navios: [], navio: -1, tripulacao: [], fama: {}, boatos: [], lembra: {}, tramas: {}, festa: null, estada: {}, rede: 0, peixes: {}, perdidos: {} };
 export const PAINEIS = ['loja', 'mapa', 'bando', 'mochila', 'herdeiro', 'amigos'];
@@ -119,7 +119,7 @@ export class Mundo {
   }
   atualizar(dt, camera) {
     const { G } = this, pl = G.pl, B = this.bolsa, F = G.frota; if (G.valhalla.ativo) { ar.nevoa = 1; G.flechas.atualizar(dt); B.flechas = G.save.flechas ?? B.flechas; G.lendas.atualizar(dt); G.valhalla.atualizar(dt); this.teclas(); this.painel(dt); return; } F.atualizar(dt, camera); G.fauna.atualizar(dt, camera); G.oceano.atualizar(dt, camera); G.pesca.atualizar(dt); G.flechas.atualizar(dt); B.flechas = G.save.flechas ?? B.flechas;
-    const ref = G.mode === 'title' ? { x: 0, z: 0 } : pl.pos, perto = G.reinos.reduce((a, b) => (dist(b, ref) < dist(a, ref) ? b : a)), dp = dist(perto, ref); const alvo = lerp(1, 0.4, smooth(165, 330, dp)); ar.nevoa += (alvo - ar.nevoa) * Math.min(1, dt * 0.8);
+    (this.vitrine ||= new Vitrine(G)).atualizar(pl.pos); const ref = G.mode === 'title' ? { x: 0, z: 0 } : pl.pos, perto = G.reinos.reduce((a, b) => (dist(b, ref) < dist(a, ref) ? b : a)), dp = dist(perto, ref); const alvo = lerp(1, 0.4, smooth(165, 330, dp)); ar.nevoa += (alvo - ar.nevoa) * Math.min(1, dt * 0.8);
     if (dp < 420 && !this.povos[perto.id]) this.povoar(perto); const v = this.povos[perto.id]; if (v && v !== G.vila && (v.pronta || perto.id === 'hrafnvik')) this.trocarVila(v);
     if (G.mode === 'play' && !this.noMar() && dp < 235 && perto.id !== this.casa) { this.casa = perto.id; B.reino = perto.id; G.lacos.chegou(perto.id); this.hud.toast(perto.nome, perto.I.lema, 4); G.audio.horn(); this.keep(); if (dist(F.navio, perto.porto) > 260) F.atracar(perto.id, [F.navio]); if (dist(F.bote, perto.porto) > 260) F.atracar(perto.id, [F.bote]); }
     if (!this.noMar() && !this.caindo && G.mode === 'play' && dist(F.navio, perto.porto) > 300) F.atracar(perto.id, [F.navio, F.bote]); if (G.mode === 'play' && G.input.take('mapa')) this.mapa();
