@@ -3,7 +3,7 @@ import * as THREE from 'three';
 const M = { metalness: 1, roughness: 1, envMapIntensity: 1.25, side: 2 }, N = { metalness: 0, roughness: 1, side: 2 };
 // tipo -> parâmetros, repetição por metro e força do relevo
 const TIPOS = { metal: [M, 2, 0.3], malha: [M, 9, 1], aco: [{ ...M, envMapIntensity: 1.05 }, 7, 1], couro: [N, 6, 0.6], madeira: [{ ...N, side: 0 }, 2, 0.5], tecido: [N, 9, 0.8], galao: [N, 12.5, 0.8], cilio: [{ ...N, transparent: true, depthWrite: false, envMapIntensity: 0.3 }, 1, 0], pelo: [N, 3, 1], pele: [{ metalness: 0, roughness: 1 }, 1, 1], olho: [{ metalness: 0, roughness: 0.12, envMapIntensity: 0.9 }, 1, 1], fio: [{ ...N, alphaTest: 0.3, alphaToCoverage: true, envMapIntensity: 0.5 }, 1, 1], escudo: [{ ...N, side: 0 }, 1, 0.8], fiocapa: [{ ...N, envMapIntensity: 0.7 }, 1, 1], cristal: [{ metalness: 0, roughness: 0.08, envMapIntensity: 1.6 }, 1, 1] };
-const PADRAO = { madeira: '#a77a4e', aco: '#c6cbd2' }, FIXO = { ouro: '#d9b25c', polido: '#dfe3e8', cru: '#d9cfbd', pintada: '#ffffff' };
+const PADRAO = { madeira: '#a77a4e', aco: '#c6cbd2' }, FIXO = { ouro: '#d9b25c', polido: '#b3b7bc', cru: '#d9cfbd', pintada: '#ffffff' };
 const PELE = new THREE.Color(0.55, 0.49, 0.445); // tom médio da pele sob o sol do jogo
 const LIB = /^PBR_(metal|malha|aco|couro|madeira|tecido|galao|pelo)(?:_([a-z]+))?/i, PROPRIO = /^(pele_[a-z]+|olho_[a-z]+|escudo_\d+|fiopelo|fiocapa|fio|cilios|cristal)$/;
 // Luz própria de cada superfície, encaixada nos shaders do Three.js
@@ -14,12 +14,15 @@ const LUZES = {
   // cabelo: as duas faces usam a mesma normal (sem manchas) e o brilho é contido, para o escuro continuar escuro
   fio: (f) => trocar(trocar(f, '#include <normal_fragment_begin>', C.normal_fragment_begin.replace('gl_FrontFacing ? 1.0 : - 1.0', '1.0')), '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=.35;'),
   fiocapa: (f) => trocar(f, '#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor*=.35;'),
+  // metal: o céu reflete quase neutro (aço cinza, não azul) e as reentrâncias escurecem
+  metal: (f) => trocar(f, '#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float cz=dot(reflectedLight.indirectSpecular,vec3(.3,.55,.15));cz*=mix(.55,1.,smoothstep(.15,1.1,cz));reflectedLight.indirectSpecular=mix(reflectedLight.indirectSpecular,cz*mix(vec3(1.05,1.,.93),material.specularColor/max(1e-3,max(material.specularColor.r,max(material.specularColor.g,material.specularColor.b))),.75),.72);}'),
   // pano: dobras largas somadas à trama e felpa que clareia o contorno
   tecido: (f) => trocar(trocar(trocar(f, '#include <common>', '#include <common>\nuniform sampler2D uDobN,uDobO;uniform float uDob;'), '#include <normal_fragment_maps>', `#include <normal_fragment_maps>
 #ifdef USE_NORMALMAP_TANGENTSPACE
 {vec2 du=vNormalMapUv*(1.55/9.);vec3 dn=texture2D(uDobN,du).xyz*2.-1.;float vale=texture2D(uDobO,du).r;normal=normalize(normal+tbn*vec3(dn.xy*uDob,0.));diffuseColor.rgb*=mix(1.,vale,uDob*.9);}
 #endif`), '#include <lights_fragment_end>', '#include <lights_fragment_end>\n{float felpa=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.);reflectedLight.directDiffuse*=1.+felpa*.55;reflectedLight.indirectDiffuse*=1.+felpa*1.1;}\nmaterial.specularColor*=.5;'),
 };
+LUZES.malha = LUZES.aco = LUZES.metal;
 export class Materiais {
   constructor(ativos, ajustar = (m) => m) { this.at = ativos; this.ajustar = ajustar; this.cache = new Map(); this.env = null; }
   ambiente(env) { this.env = env; for (const m of this.cache.values()) if (m.envMap !== env) { const novo = !m.envMap !== !env; m.envMap = env; if (novo) m.needsUpdate = true; } }
@@ -27,7 +30,7 @@ export class Materiais {
   biblioteca(tex, cor = '#ffffff', vc = false, sufixo = '') {
     const tipo = tex.split('_')[0], [op, rep, rel] = TIPOS[tipo] || TIPOS.tecido, semMapa = tipo === 'metal' ? 0.4 : 0.85;
     const m = this.guardar(`lib|${tex}|${cor}|${vc}|${sufixo}`, () => {
-      const m = new THREE.MeshStandardMaterial({ color: cor, vertexColors: vc, ...op }); m.name = 'PBR_' + tex; if (tipo === 'pele') { const c = m.color, l = c.r * 0.35 + c.g * 0.5 + c.b * 0.15; c.lerp(new THREE.Color(l, l, l), 0.3).multiply(PELE); } // menos laranja nos tons morenos if (tipo === 'fio' && cor !== '#ffffff') { const c = m.color; c.setRGB(c.r * 1.38, c.g * 1.08, c.b * 0.95); } // o loiro na sombra não pode virar verde
+      const m = new THREE.MeshStandardMaterial({ color: cor, vertexColors: vc, ...op }); m.name = 'PBR_' + tex; if (tipo === 'pele') { const c = m.color, l = c.r * 0.35 + c.g * 0.5 + c.b * 0.15; c.lerp(new THREE.Color(l, l, l), 0.3).multiply(PELE); } if (tipo === 'fio' && cor !== '#ffffff') { const c = m.color, k = Math.min(1, Math.max(0, (c.g - 0.1) / 0.2)); c.setRGB(c.r * (1.02 + 0.28 * k), c.g * (1 + 0.08 * k), c.b * (1 - 0.05 * k)); } // pele: menos laranja nos morenos; cabelo: o loiro na sombra não vira verde
       m.normalScale.setScalar(sufixo === 'polido' ? 0.12 : rel); if (tipo === 'cristal') return m;
       if (tipo === 'tecido') { const u = m.uDobras = { uDobN: { value: null }, uDobO: { value: null }, uDob: { value: 0 } }; this.mapas('dobras', 1).then((t) => { if (t?.normal && t.orm) { u.uDobN.value = t.normal; u.uDobO.value = t.orm; u.uDob.value = 0.75; } }); }
       this.mapas(tex, rep).then((t) => { if (!t) { m.roughness = semMapa; return; } m.map = t.basecolor || null; m.normalMap = t.normal || null; if (sufixo === 'polido') m.roughness = 0.3; else { m.roughnessMap = m.metalnessMap = m.aoMap = t.orm || null; if (!t.orm && tipo !== 'olho') m.roughness = semMapa; } m.needsUpdate = true; }); return m;
