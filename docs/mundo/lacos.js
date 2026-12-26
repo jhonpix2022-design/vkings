@@ -22,6 +22,7 @@ export class Lacos {
 
   // ---------- ação e reação ----------
   feito(tipo, n) {
+    if (n?.sua) { this.G.povoado.magoou(n, tipo); return; }
     this.G.lendas?.pesou(tipo); const b = this.b, p = PESO[tipo] || 0, r = this.casa; for (const k of GERAL.has(tipo) ? ['hrafnvik', 'skogar', 'vetrheim', 'eldmark', 'galdrheim'] : [r]) b.fama[k] = lim((b.fama[k] || 0) + p, -100, 100); if (n && ['bateu', 'provocou', 'presente', 'favor', 'perdoou', 'prendeu'].includes(tipo)) { b.lembra[CHAVE(n)] = tipo === 'perdoou' ? 'roubou' : tipo; this.G.hud.nota(`${n.nome} vai se lembrar disso`, p >= 0); }
     if (C.BOATO[tipo]) { b.boatos = [{ t: tipo, alvo: n?.nome || '', r }, ...b.boatos.filter((x) => x.t !== tipo)].slice(0, 8); } if (tipo === 'bateu') for (const m of b.tripulacao) m.leal = lim(m.leal - (m.ind === 'leal' ? 6 : 3), 0, 100);
     const v = this.G.vila; if (n && v && tipo === 'bateu') for (const o of v.npcs) if (o !== n && dist(o, n) < 14) v.marcar(o, -6); if (n && v && ['favor', 'presente'].includes(tipo)) for (const o of v.npcs) if (o !== n && dist(o, n) < 8) v.marcar(o, 1);
@@ -32,13 +33,13 @@ export class Lacos {
     if (R() > 0.45) return null; const L = b.boatos.filter((x) => (x.r === v.r.id || x.viajou) && !l.some((n) => n.nome === x.alvo)); if (!L.length) return null; const x = sort(L); return sort(C.BOATO[x.t]).map((s) => s.replaceAll('{alvo}', x.alvo));
   }
   indole(n) { if (typeof n !== 'string') n = CHAVE(n); let h = 7; for (const c of n) h = (h * 31 + c.charCodeAt(0)) >>> 0; return LISTA[(h >>> 3) % LISTA.length]; }
-  recrutavel(n) { return !n.rei && !n.guarda && !n.conselheiro && !n.neg && !n.rua && !['banca', 'trono'].includes(n.trab) && n.id !== 'npcs-30'; }
+  recrutavel(n) { return !n.rei && !n.guarda && !n.conselheiro && !n.neg && !n.rua && !n.sua && !n.arauto && !['banca', 'trono'].includes(n.trab) && n.id !== 'npcs-30'; }
   confianca(n, v) { if (v.extras || !this.recrutavel(n)) return null; const I = C.INDOLE[this.indole(n)], c = Math.max(0, v.rel(n)) / I.meta, t = Math.min(1, 0.34 * n.mem[1]); return { v: lim(c * (0.4 + 0.6 * t), 0, 1), t: n.mem[1] ? I.t : 'vocês mal se conhecem' }; }
 
   // ---------- o que dá para dizer além de cumprimentar ----------
   extras(n, v) {
     if (v.extras) return v.extras(n);
-    const p = v.papo, { G, b } = this; if (p?.n !== n || p.ocupado > v.t) return []; if (n.escolhas) return n.escolhas; const L = [...(this.G.historia?.opcoes(n, v) || []), ...(this.G.portoes?.opcoes(n, v) || []), ...(this.G.comitivas?.opcoes(n, v) || []), ...(this.G.lida?.opcoes(n, v) || []), ...(this.G.rua?.opcoes(n, v) || []), ...(n.rei ? [] : this.G.lendas?.opcoes(n, v) || [])], k = CHAVE(n), T = b.tramas[v.r.id];
+    const p = v.papo, { G, b } = this; if (p?.n !== n || p.ocupado > v.t) return []; if (n.escolhas) return n.escolhas; if (n.sua) return this.G.povoado.opcoes(n, v); const L = [...(this.G.historia?.opcoes(n, v) || []), ...(this.G.portoes?.opcoes(n, v) || []), ...(this.G.comitivas?.opcoes(n, v) || []), ...(this.G.lida?.opcoes(n, v) || []), ...(this.G.rua?.opcoes(n, v) || []), ...(n.rei ? [] : this.G.lendas?.opcoes(n, v) || [])], k = CHAVE(n), T = b.tramas[v.r.id];
     if (n.rei) { if (v.fes?.etapa >= 2 && !v.fes.brindou) L.push({ t: v.genero('Brindar com o rei'), f: () => this.brindar(n, v) }); if (T?.fase === 'usurpado') L.push({ t: 'Desafiar pelo trono', f: () => this.desafiar(n, v) }); else if (T && ['sabe', 'aceita', 'recusa'].includes(T.fase)) L.push({ t: 'Denunciar o conselheiro', f: () => this.denunciar(n, v) }); return L; }
     if (this.recrutavel(n)) L.push({ t: 'Chamar para a tripulação', f: () => this.convidar(n, v) }); if (!n.conselheiro && b.ouro >= 10 && v.t > (n.mimoT || 0)) L.push({ t: 'Dar 10 de ouro', f: () => this.presentear(n, v) });
     const f = n.favor; if (!n.guarda && !n.conselheiro) { if (f && !f.feito) L.push({ t: f.tipo === 'recado' ? 'Falar do recado' : f.tipo === 'carne' ? `Entregar 3 de carne (${b.carne})` : `Entregar uma pele (${this.M.nPeles})`, f: () => this.cumprir(n, v) }); else if (v.t > (n.favorT || 0)) L.push({ t: 'Perguntar se precisa de ajuda', f: () => this.oferecer(n, v) }); }

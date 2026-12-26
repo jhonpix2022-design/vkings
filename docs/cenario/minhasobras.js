@@ -88,4 +88,9 @@ export function erguer(cen, tipo, e, alt, s = 0) { // devolve o modelo e o que e
   const m = FAZ[tipo](cen, e, alt, s), G = new THREE.Group(); if (m.g) G.add(m.g); if (m.o?.p.size) G.add(m.o.fim({ pano: { side: THREE.DoubleSide } })); for (const l of m.luzes) { const t = obras.tocha(cen); t.position.set(l.x, l.y, l.z); G.add(t); m.pilares.push([l.x, l.z, 0.2]); }
   G.traverse((q) => { if (q.isMesh) q.castShadow = q.receiveShadow = true; }); m.g = G; m.pilares ||= []; return m;
 }
+export function pilha(cen, oq, n) { // monte do depósito: cresce com o que há guardado
+  const o = new Obra(cen); if (oq === 'madeira') { let q = 0; for (let c = 0; c < 3; c++) for (let k = 0; k < 4 - c && q < n; k++, q++) o.por('casca', mover(tora(0.12, 0.1, 1.7, { lados: 7, seg: 1 }).rotateX(PI / 2), -0.36 + k * 0.25 + c * 0.12, 0.1 + c * 0.2, -0.85)); }
+  else if (oq === 'telha') for (let k = 0; k < n; k++) o.por('tabua', mover(viga(0.3, 0.05, 0.42, { cor: k % 2 ? '#a5553a' : '#8f4530' }), (k % 3) * 0.33 - 0.33, 0.04 + ((k / 3) | 0) * 0.055, 0));
+  else for (let k = 0; k < n; k++) o.por('pedra', rocha(1, k * 7 + 3).scale(0.25, 0.19, 0.22).translate(Math.cos(k * 2.4) * (k > 5 ? 0.14 : 0.36), k > 5 ? 0.32 : 0.1, Math.sin(k * 2.4) * (k > 5 ? 0.14 : 0.32))); return o.fim();
+}
 export function toco(cen) { const o = new Obra(cen); o.por('casca', tora(0.36, 0.27, 0.45, { lados: 11, seg: 2, tampa: false }).translate(0, -0.1, 0)); o.por('tabua', pintar(new THREE.CircleGeometry(0.27, 14).toNonIndexed().rotateX(-PI / 2), '#e0b984').translate(0, 0.34, 0)); return o.fim(); }

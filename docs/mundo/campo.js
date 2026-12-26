@@ -49,6 +49,7 @@ export class Campo {
     } catch (e) { console.warn('Moradores da mata:', e); C.pronto = true; } finally { this.ocupado = false; } }
   falas(v) { if (v.F.OFICIO.mata0) return; const O = { ...v.F.OFICIO, haras: CAVALARICO }; for (const q of TEMAS) O[q.of] = q.falas; v.F = { ...v.F, OFICIO: O }; }
   escolher(v, n, ja) {
+    if (n.campo.meu) return this.G.povoado.escolher(v, n, ja);
     v.soltar(n); const C = n.campo, tarde = this.noite && !C.haras && (n.kc || (this.G.hora || 0) > 2.75); if (tarde) { const p = C.porta; n.posto = { tipo: 'campo', x: p.x, z: p.z, yaw: rumo(p, C), acoes: ['parado'], dono: n, dorme: true }; n.dura = 2; n.fase = 'indo'; if (ja) { n.x = p.x; n.z = p.z; n.y = v.altura(n.x, n.z); n.recolhido = true; } else v.irPara(n, p.x, p.z); return; }
     const l = C.postos.filter((p) => !p.dono && p !== n.antes && (C.haras ? !!p.vende || R() < 0.15 : !this.noite || p.noite)), p = C.haras ? l.find((q) => q.vende) || C.postos[0] : sort(l); if (!p || p.dono) { n.fase = 'livre'; n.ate = v.t + 4; return; } n.antes = C.haras ? null : p; n.posto = p; p.dono = n; n.fase = 'indo'; n.dura = rr(18, 42) * (this.noite ? 2 : 1); if (ja) { n.x = p.x; n.z = p.z; n.y = v.altura(n.x, n.z); v.chegar(n); n.ate = v.t + R() * n.dura; } else v.irPara(n, p.x, p.z);
   }
