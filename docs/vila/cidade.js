@@ -1,4 +1,4 @@
-// Vida de cidade: rei que anda entre o povo, audiências, negócios, festas, abordagens e traição. Vale para os quatro reinos.
+// Vida de cidade: rei que anda entre o povo, audiências, negócios, festas, abordagens e traição. Vale para os cinco reinos.
 import { Vila, sort, dist, rumoDe, ang, R } from './vila.js';
 import * as C from './falas-corte.js';
 const rr = (a, b) => a + R() * (b - a);

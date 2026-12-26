@@ -1,11 +1,12 @@
 // Gente de rua: vendedores ambulantes, trapaceiros e espiões. Um de cada em cada reino, misturados ao povo.
 import { ITENS, sinal, SLOTS } from './arsenal.js';
 import * as T from '../vila/falas-lendas.js';
-const R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * l.length) | 0], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), NOMES = { hrafnvik: 'Hrafnvik', skogar: 'Skógarheim', vetrheim: 'Vetrheim', eldmark: 'Eldmark' };
+const R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * l.length) | 0], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), NOMES = { hrafnvik: 'Hrafnvik', skogar: 'Skógarheim', vetrheim: 'Vetrheim', galdrheim: 'Galdrheim', eldmark: 'Eldmark' };
 // quem é quem em cada reino: [personagem, nome, como aparece]
 export const RUA = {
   hrafnvik: { ambulante: ['npcs-11', 'Skapti', 'Skapti, vendedor ambulante'], trapaceiro: ['npcs-19', 'Kalf', 'Kalf Dedos-Leves, relíquias'], espiao: ['npcs-06', 'Vigdis', 'Vigdis, viajante'] },
   skogar: { ambulante: ['npcs-15', 'Ottar', 'Ottar, vendedor ambulante'], trapaceiro: ['npcs-29', 'Refr', 'Refr Sorriso, relíquias'], espiao: ['npcs-21', 'Thorolf', 'Thorolf, viajante'] },
+  galdrheim: { ambulante: ['npcs-15', 'Fjolnir', 'Fjolnir, vendedor ambulante'], trapaceiro: ['npcs-27', 'Loft', 'Loft Mão-de-Névoa, relíquias'], espiao: ['npcs-19', 'Hrani', 'Hrani, viajante'] },
   vetrheim: { ambulante: ['npcs-09', 'Geir', 'Geir, vendedor ambulante'], trapaceiro: ['npcs-21', 'Mani', 'Mani Três-Copos, relíquias'], espiao: ['npcs-18', 'Hildur', 'Hildur, viajante'] },
   eldmark: { ambulante: ['npcs-13', 'Bjarni', 'Bjarni, vendedor ambulante'], trapaceiro: ['npcs-27', 'Hroald', 'Hroald Boca-de-Mel, relíquias'], espiao: ['npcs-24', 'Asny', 'Asny, viajante'] },
 };

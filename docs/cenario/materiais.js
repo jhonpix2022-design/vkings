@@ -7,7 +7,7 @@ import { tune, U, NOISE, MAPFN } from '../world.js';
 export const SOLO = ['grama', 'terra', 'rocha', 'areia', 'floresta', 'neve'];
 const MEDIA = { grama: '#454c24', terra: '#6b5238', rocha: '#6e6a64', areia: '#b39e7b', floresta: '#42321f', neve: '#dfe5ee', casca: '#5b4536', betula: '#d6d0c2', tabua: '#83644a', telha: '#75695d', palha: '#7d6a42', pano: '#c9bfa9', ramo: '#2b3f1c', folhagem: '#b5862c', capim: '#55632d' };
 
-const GANHO = { tabua: 2.3, casca: 2.1, telha: 1.5, palha: 1.35, pano: 1.15 };
+const GANHO = { tabua: 2.3, casca: 2.1, telha: 1.5, palha: 1.35, pano: 1.15, cantaria: 1.55, calcada: 1.5, reboco: 1.2 };
 export class Cenario {
   constructor(renderer) { this.renderer = renderer; this.tex = {}; this.cache = new Map(); }
   async carregar(aoAvancar) {

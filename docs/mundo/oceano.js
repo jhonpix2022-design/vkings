@@ -18,7 +18,7 @@ export const MARINHO = {
 };
 export const PEIXE = { arenque: { nome: 'arenque', plural: 'arenques', preco: 1.5, n: 64, raio: 4.2, prof: [0.3, 1.2], pula: 0.25 }, bacalhau: { nome: 'bacalhau', plural: 'bacalhaus', preco: 4, n: 24, raio: 4.5, prof: [0.5, 1.6], pula: 0 }, salmao: { nome: 'salmão', plural: 'salmões', preco: 6, n: 20, raio: 4, prof: [0.35, 1.2], pula: 0.7 } };
 const RONDA = ['tubarao', 'golfinho', 'tubarao', 'baleia', 'orca', 'golfinho', 'tubarao', 'orca', 'baleia', 'narval']; // grupos que acompanham quem navega
-const TERRA = { hrafnvik: ['foca'], skogar: ['foca', 'foca'], vetrheim: ['morsa', 'foca', 'morsa', 'foca'], eldmark: ['foca'] };
+const TERRA = { hrafnvik: ['foca'], skogar: ['foca', 'foca'], vetrheim: ['morsa', 'foca', 'morsa', 'foca'], galdrheim: ['foca', 'foca'], eldmark: ['foca'] };
 const UMA = new Set(['ataca', 'dano', 'morre', 'salta']);
 
 // segunda passada: desenha o corpo submerso sobre a água, tingido e sumindo com a profundidade

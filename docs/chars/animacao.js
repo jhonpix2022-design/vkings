@@ -70,6 +70,7 @@ class Queda {
   deitar(o, w, k) { const s = this.f.get(o); if (!s) return; const d = s.v.clone().applyQuaternion(w), l = s.col ? 0.02 : -0.03; if (s.col ? Math.abs(d.y) <= l : d.y >= l) return; const h = Math.hypot(d.x, d.z) || 1e-6, c = Math.sqrt(1 - l * l) / h; w.premultiply(Q().slerp(Q().setFromUnitVectors(d, V().set(d.x * c, l, d.z * c).normalize()), k)); }
   menor(W, quadril) { const { rig } = this, P = new Map(), hq = rig.mapa.get('hips'); let y = 1e9; for (const o of rig.nos) { let p; if (o === hq) p = quadril.clone(); else { const a = P.get(o.parent); if (!a) continue; p = rig.pos.get(o).clone().sub(rig.pos.get(o.parent)).applyQuaternion(rig.mundo.get(o.parent).clone().invert()).applyQuaternion(W.get(o.parent)).add(a); } P.set(o, p); const g = GROSSO[rig.canon.get(o)]; if (g) y = Math.min(y, p.y - g * this.H); } return y; }
 }
+const SOLTO = /^G_(Anda\d?|Corre|DisparaLivre|Parado)$|^(Idle|Walking_A|Running_[AB])_L$/; // braços soltos: passam por fora da armadura, sem encostar no corpo
 export function converter(clip, org, dst) { // reescreve o clipe do esqueleto org para o dst
   const mx = new THREE.AnimationMixer(org.raiz), ac = mx.clipAction(clip); ac.setLoop(THREE.LoopOnce); ac.clampWhenFinished = true; ac.play();
   const n = Math.max(2, Math.round(clip.duration * 30) + 1), tempos = new Float32Array(n), saida = new Map(), corr = new Map();
@@ -88,7 +89,7 @@ export function converter(clip, org, dst) { // reescreve o clipe do esqueleto or
     let pq = 0; if (cai) { const y = t.setFromMatrixPosition(hO.matrixWorld).applyMatrix4(org.inv).y; pq = THREE.MathUtils.clamp((q0h - y) / Math.max(1e-4, q0h - q1h), 0, 1) ** 3; }
     for (const o of dst.nos) {
       const P = W.get(o.parent), pai = P || (o === dst.raiz ? Q() : dst.mundo.get(o.parent) || Q()), a = alvo.get(o); let w;
-      if (a) { m.multiplyMatrices(inv, a[1].matrixWorld).decompose(t, q, s); w = q.clone().multiply(a[2]).multiply(a[3]); const br = braco.get(o); if (br) { t.copy(br).applyQuaternion(w); const el = Math.acos(THREE.MathUtils.clamp(-t.y, -1, 1)) * 57.3, k = THREE.MathUtils.smoothstep(el, 4, 24) * (1 - THREE.MathUtils.smoothstep(el, 45, 85)); if (k > 0) w.premultiply(Q().setFromAxisAngle(s.crossVectors(t, BAIXO).normalize(), k * 0.36)); } if (pq > 0) { const f = cai.fim.get(o); if (f) w.slerp(f, pq); else cai.deitar(o, w, pq); } pai.clone().invert().multiply(w).normalize().toArray(saida.get(o), i * 4); } else w = o === dst.raiz ? dst.mundo.get(o).clone() : pai.clone().multiply(dst.local.get(o));
+      if (a) { m.multiplyMatrices(inv, a[1].matrixWorld).decompose(t, q, s); w = q.clone().multiply(a[2]).multiply(a[3]); const br = braco.get(o); if (br) { t.copy(br).applyQuaternion(w); const el = Math.acos(THREE.MathUtils.clamp(-t.y, -1, 1)) * 57.3, k = SOLTO.test(clip.name) ? 0 : THREE.MathUtils.smoothstep(el, 4, 24) * (1 - THREE.MathUtils.smoothstep(el, 45, 85)); if (k > 0) w.premultiply(Q().setFromAxisAngle(s.crossVectors(t, BAIXO).normalize(), k * 0.36)); } if (pq > 0) { const f = cai.fim.get(o); if (f) w.slerp(f, pq); else cai.deitar(o, w, pq); } pai.clone().invert().multiply(w).normalize().toArray(saida.get(o), i * 4); } else w = o === dst.raiz ? dst.mundo.get(o).clone() : pai.clone().multiply(dst.local.get(o));
       W.set(o, w);
     }
     m.multiplyMatrices(inv, hO.matrixWorld).decompose(t, q, s); t.sub(org.pos.get(hO)).multiplyScalar(esc).add(dst.pos.get(hD)); if (cai) { pesos.push(pq); quadris.push(t.clone()); altQ.push(cai.menor(W, t)); } else t.applyMatrix4(paiInv).toArray(pH, i * 3);
@@ -100,10 +101,11 @@ export function converter(clip, org, dst) { // reescreve o clipe do esqueleto or
   const tr = [...saida].map(([o, v]) => new THREE.QuaternionKeyframeTrack(THREE.PropertyBinding.sanitizeNodeName(o.name) + '.quaternion', tempos, v)); tr.push(new THREE.VectorKeyframeTrack(THREE.PropertyBinding.sanitizeNodeName(hD.name) + '.position', tempos, pH));
   return new THREE.AnimationClip(clip.name, clip.duration, tr).optimize();
 }
+const JUNTA = 0.12; // o indicador encosta nos outros dedos
 // Fecha os dedos em volta do cabo da arma (modelos com dedos articulados)
 export function fecharMao(rig, lado, k = 1) {
   const mao = rig.mapa.get('hand' + lado); if (!mao) return; const d = rig.dedos(lado), z = d ? d.i.clone().sub(d.m).normalize() : new THREE.Vector3(0, 0, 1);
-  mao.traverse((o) => { if (o === mao || !DEDO.test(o.name) || !rig.local.has(o)) return; const pol = /thumb/i.test(o.name), pai = rig.mundo.get(o.parent), r = Q().setFromAxisAngle(z, (lado === 'L' ? -1 : 1) * (pol ? 0.35 : 1.05) * k); o.quaternion.copy(rig.local.get(o)).premultiply(pai.clone().invert().multiply(r).multiply(pai)); });
+  mao.traverse((o) => { if (o === mao || !DEDO.test(o.name) || !rig.local.has(o)) return; const pol = /thumb/i.test(o.name), pai = rig.mundo.get(o.parent), r = Q().setFromAxisAngle(z, (lado === 'L' ? -1 : 1) * (pol ? 0.45 : 1.05) * k); if (!pol && /index1/i.test(o.name) && d) r.premultiply(Q().setFromAxisAngle(d.m.clone().sub(d.mao).normalize().cross(z).normalize(), JUNTA * (lado === 'L' ? 1 : -1))); o.quaternion.copy(rig.local.get(o)).premultiply(pai.clone().invert().multiply(r).multiply(pai)); });
 }
 
 export class Acervo {

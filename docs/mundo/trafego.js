@@ -1,7 +1,7 @@
 // Quem mais navega: mercadores, viajantes e pescadores. Cruzam as rotas, cumprimentam, negociam e socorrem quem está na água.
 import { ILHAS, soloAt, clamp } from '../world.js';
 import { SAUDA, NOMES } from './falas-mar.js';
-const R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * l.length) | 0], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), REINOS = ['hrafnvik', 'skogar', 'vetrheim', 'eldmark'];
+const R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * l.length) | 0], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), REINOS = ['hrafnvik', 'skogar', 'vetrheim', 'eldmark', 'galdrheim'];
 export const VELAS_MAR = { v0: ['#e8d9b0', '#7a3b1e'], v1: ['#dfe6e2', '#2e5b6b'], v2: ['#f0d9a0', '#4d5a2a'], v3: ['#efe4d2', '#6b2b45'], v4: ['#d8c9a8', '#a86a1c'], v5: ['#eef0ea', '#33415e'] };
 export class Trafego {
   constructor(F, touch) {

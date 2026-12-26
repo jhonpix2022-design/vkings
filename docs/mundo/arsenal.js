@@ -30,13 +30,14 @@ export const FORJA = {
   hrafnvik: ['machado', 'barbado', 'francisca', 'aco', 'curta', 'pantano', 'franca', 'mar', 'seax', 'punhal', 'marreta', 'freixo', 'azul', 'espiral', 'corvo', 'navioe', 'aberto', 'nasal', 'penacho', 'cota', 'malha', 'brig', 'tiras', 'ferrob'],
   skogar: ['cacam', 'barbado', 'dente', 'franca', 'saxl', 'folha', 'facaca', 'seax', 'freixo', 'caca', 'verde', 'ursoe', 'ygg', 'nasal', 'vendel', 'malha', 'bronzea', 'verdea', 'ferrob', 'runasb'],
   vetrheim: ['aco', 'bico', 'crescente', 'larga', 'ulf', 'presa', 'punhal', 'caco', 'guarda', 'corvo', 'serpente', 'vegvisir', 'ocular', 'penacho', 'vendel', 'malha', 'gelo', 'ferrob', 'nevosb'],
+  galdrheim: ['mammen', 'folha', 'larga', 'nobre', 'jarlm', 'ulf', 'punhal', 'seaxj', 'guarda', 'asas', 'guerram', 'bronze', 'valknut', 'vegvisir', 'ygg', 'vendel', 'penacho', 'carneiro', 'malhona', 'brig', 'bronzea', 'jarla', 'runasb', 'ferrob'],
   eldmark: ['vulcao', 'rompe', 'jarlm', 'mammen', 'ulf', 'nobre', 'surt', 'vidro', 'seaxj', 'guerram', 'asas', 'bronze', 'valknut', 'chamas', 'chifre', 'carneiro', 'dragao', 'malhona', 'brasa', 'jarla', 'runasb', 'negrasb'],
 };
 export const COURO = {
   hrafnvik: ['pele', 'couro', 'duplo', 'escamac', 'gorro', 'tiras', 'cano', 'nobreb', 'la', 'trapo', 'esfolar'], skogar: ['cacadora', 'duplo', 'escamac', 'lobop', 'berserk', 'gorro', 'lobo', 'pelosb', 'lobob', 'la', 'esfolar', 'facaca'],
-  vetrheim: ['pele', 'duplo', 'escamac', 'lobop', 'lobo', 'nevosb', 'pelosb', 'lobob', 'pelec', 'ursoc', 'esfolar'], eldmark: ['duplo', 'berserk', 'negra', 'negrasb', 'cano', 'nobreb', 'lobob', 'trapo', 'rei', 'jarlc', 'facaca'],
+  vetrheim: ['pele', 'duplo', 'escamac', 'lobop', 'lobo', 'nevosb', 'pelosb', 'lobob', 'pelec', 'ursoc', 'esfolar'], galdrheim: ['duplo', 'escamac', 'couro', 'runasb', 'cano', 'nobreb', 'la', 'rei', 'jarlc', 'gorro', 'facaca'], eldmark: ['duplo', 'berserk', 'negra', 'negrasb', 'cano', 'nobreb', 'lobob', 'trapo', 'rei', 'jarlc', 'facaca'],
 };
-export const ARMAZEM = { hrafnvik: ['faca', 'machado', 'francisca', 'redondo', 'pele', 'gorro', 'viagem', 'la'], skogar: ['faca', 'cacam', 'freixo', 'redondo', 'espiral', 'cacadora', 'gorro', 'viagem'], vetrheim: ['faca', 'machado', 'seax', 'azul', 'pele', 'aberto', 'viagem', 'pelec'], eldmark: ['faca', 'marreta', 'pantano', 'redondo', 'couro', 'aberto', 'viagem', 'trapo'] };
+export const ARMAZEM = { hrafnvik: ['faca', 'machado', 'francisca', 'redondo', 'pele', 'gorro', 'viagem', 'la'], skogar: ['faca', 'cacam', 'freixo', 'redondo', 'espiral', 'cacadora', 'gorro', 'viagem'], vetrheim: ['faca', 'machado', 'seax', 'azul', 'pele', 'aberto', 'viagem', 'pelec'], galdrheim: ['faca', 'seax', 'freixo', 'azul', 'couro', 'aberto', 'viagem', 'la'], eldmark: ['faca', 'marreta', 'pantano', 'redondo', 'couro', 'aberto', 'viagem', 'trapo'] };
 export const FACAS = ['faca', 'esfolar', 'facaca'];
 // nome da aba da loja, pelo tipo da peça
 const ABA = { machado: 'Machados', espada: 'Espadas', faca: 'Facas', martelo: 'Martelos', lanca: 'Lanças', escudo: 'Escudos' }; export const ABAS = ['Machados', 'Espadas', 'Facas', 'Martelos', 'Lanças', 'Escudos', 'Elmos', 'Armaduras', 'Braçadeiras', 'Botas', 'Capas', 'Vender', 'Outros'];

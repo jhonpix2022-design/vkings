@@ -3,7 +3,7 @@ import { Draugr } from '../actors.js';
 import { heightAt } from '../world.js';
 import { ITENS } from './arsenal.js';
 import { PRAIA, PERGUNTA, VOLTA, CAMINHOS, CENAS, FINS, DICAS } from '../vila/falas-historia.js';
-const R = Math.random, sort = (l) => l[(R() * l.length) | 0], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), rumo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), lim = (v, a, b) => Math.max(a, Math.min(b, v)), CASA = { hrafnvik: 'Hrafnvik', skogar: 'Skógarheim', vetrheim: 'Vetrheim', eldmark: 'Eldmark' };
+const R = Math.random, sort = (l) => l[(R() * l.length) | 0], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), rumo = (a, b) => Math.atan2(b.x - a.x, b.z - a.z), lim = (v, a, b) => Math.max(a, Math.min(b, v)), CASA = { hrafnvik: 'Hrafnvik', skogar: 'Skógarheim', vetrheim: 'Vetrheim', galdrheim: 'Galdrheim', eldmark: 'Eldmark' };
 export class Historia {
   constructor(G, M) { Object.assign(this, { G, M, t: 0, segT: 0 }); G.historia = this; }
   get h() { const b = this.M.bolsa; return b.hist ||= { cena: this.G.save.time > 90 || this.G.save.lit.length ? 'velho' : 'praia', marcas: {}, ecos: [], fins: [] }; }
@@ -17,7 +17,7 @@ export class Historia {
   achar(quem) {
     const v = this.G.vila; if (!v?.npcs.length || v.r?.id !== this.M.casa) return null; const [k, x] = quem.split(':'), vale = (n) => !n.oculto && !['caido', 'foge', 'escapa', 'fora'].includes(n.fase), f = { rei: (n) => n.rei, conselheiro: (n) => n.conselheiro && !n.rei, neg: (n) => n.neg === x, rua: (n) => n.rua === x, banca: (n) => n.trab === 'banca', id: (n) => n.id === x }[k]; return v.npcs.find((n) => f(n) && vale(n)) || (this.t > 20 ? v.npcs.find((n) => n.neg === 'taberna' && vale(n)) || v.npcs.find((n) => n.neg && vale(n)) : null);
   }
-  destino() { const c = this.C, { G, M } = this; if (G.valhalla?.ativo || !c || M.noMar()) return this.h.cena === 'praia' ? { x: 0, z: 140 } : null; if (c.r !== M.casa) return G.reinos.find((r) => r.id === M.casa).porto.fim; if (c.quem) return this.alvo; if (c.fogos) return G.world.pyres.filter((f) => !f.lit).sort((a, b) => dist(a, G.pl.pos) - dist(b, G.pl.pos))[0]; return null; }
+  destino() { const c = this.C, { G, M } = this; if (G.alem || !c || M.noMar()) return this.h.cena === 'praia' ? { x: 0, z: 140 } : null; if (c.r !== M.casa) return G.reinos.find((r) => r.id === M.casa).porto.fim; if (c.quem) return this.alvo; if (c.fogos) return G.world.pyres.filter((f) => !f.lit).sort((a, b) => dist(a, G.pl.pos) - dist(b, G.pl.pos))[0]; return null; }
   meta() {
     const { h, C: c, M, G } = this; if (['praia', 'mortos', 'chama'].includes(h.cena) && (M.casa !== 'hrafnvik' || M.noMar())) return null; if (h.cena === 'praia') return ['A chegada', 'Siga até o portão da vila']; if (h.cena === 'mortos') return ['Mortos na praia', 'Lute, ou corra para o portão']; if (h.cena === 'chama') return ['A chegada', 'Alguém vem falar com você']; if (!c || (M.noMar() && c.r === M.casa)) return null; if (M.noMar()) return null;
     if (c.r !== M.casa) return [c.t, `Navegue até ${CASA[c.r]}. O píer fica na praia`]; if (c.conta) return [c.t, `${c.d}: ${Math.min(c.n, this.feitos(c.conta) - (h.ini ?? this.feitos(c.conta)))} de ${c.n}`]; if (c.luta) { const n = this.briga?.filter((e) => e.alive).length; return [c.t, n ? `${n} de pé` : c.d]; } if (c.quem && this.alvo) return [c.t, `${c.d}, a ${Math.round(dist(this.alvo, G.pl.pos))} m`]; return [c.t, c.d];
@@ -56,7 +56,7 @@ export class Historia {
   }
   feitos(k) { return this.M.bolsa.feitos[k] || 0; }
   atualizar(dt) {
-    const { G, M, h } = this; if (G.mode !== 'play' || G.valhalla?.ativo || M.caindo) return; this.t += dt; if (['praia', 'mortos', 'chama'].includes(h.cena)) return this.chegada(dt); if ((this.segT += dt) < 0.4) return; this.segT = 0; const v = G.vila, c = this.C;
+    const { G, M, h } = this; if (G.mode !== 'play' || G.alem || M.caindo) return; this.t += dt; if (['praia', 'mortos', 'chama'].includes(h.cena)) return this.chegada(dt); if ((this.segT += dt) < 0.4) return; this.segT = 0; const v = G.vila, c = this.C;
     if (h.vinga && G.save.time > h.vinga && v?.r && !M.noMar() && G.lacos.calmo(v) && G.lacos.pronto('viloes-22', 'viloes-26')) { h.vinga = 0; G.hud.toast('A conta chegou', 'Alguém não gostou da sua escolha', 4); G.lacos.bando([['viloes-22', 'pirata'], ['viloes-26', 'pirata']], 'rua', G.pl.pos); }
     if (h.nova && G.save.time > h.nova && v?.r?.id === 'hrafnvik' && G.lacos.calmo(v) && !v.abordando && !v.fes) { const n = this.porta(); h.nova = Infinity; if (n) v.abordar(n, () => this.perguntar(n, v, [`${h.titulo}. É assim que chamam você agora.`, VOLTA]), { corre: false, dura: 60 }); }
     if (!c || M.noMar() || c.r !== M.casa) { this.alvo = null; return; } if (c.quem) this.alvo = this.achar(c.quem); if (c.fogos && G.save.lit.length >= c.fogos) return this.ir(c.vai); if (c.conta) { h.ini ??= this.feitos(c.conta); if (this.feitos(c.conta) - h.ini >= c.n) return this.ir(c.vai); }

@@ -50,7 +50,7 @@ export class Anim {
   play(n, { fade = 0.18, once = false, speed = 1, restart = false } = {}) {
     if (this.livre && this.a[n + '_L']) n += '_L'; /* escudo nas costas */ const a = this.a[n]; if (this.cur === a && !restart) { a.timeScale = speed; return a; }
     const p = this.cur; a.reset(); a.timeScale = speed; a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = once;
-    this.p?.cair(/^Death/.test(n)); a.setEffectiveWeight(1).play(); if (p && p !== a) p.crossFadeTo(a, fade, false); this.cur = a; return a;
+    this.p?.cair(/^Death/.test(n)); if (!/^G_Arco/.test(n)) this.p?.gestoDaMao(n); a.setEffectiveWeight(1).play(); if (p && p !== a) p.crossFadeTo(a, fade, false); this.cur = a; return a;
   }
   get t() { return this.cur ? this.cur.time / this.cur.getClip().duration : 0; }
 }

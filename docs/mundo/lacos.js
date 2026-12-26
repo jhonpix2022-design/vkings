@@ -5,7 +5,7 @@ import { heightAt, blocked } from '../world.js'; import { ARQUEIROS, LANCEIROS }
 import * as C from '../vila/falas-corte.js';
 import { ficha, MODELOS } from './estaleiro.js';
 const $ = (s) => document.querySelector(s), R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * l.length) | 0], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), lim = (v, a, b) => Math.max(a, Math.min(b, v));
-// quanto cada ação pesa na fama do reino onde aconteceu; geral: vale nos quatro reinos
+// quanto cada ação pesa na fama do reino onde aconteceu; geral: vale nos cinco reinos
 const PESO = { bateu: -12, provocou: -3, presente: 3, favor: 6, piratas: 8, fera: 3, perdoou: 5, prendeu: 1, calote: -5, pagou: 2, rodada: 7, dispensou: -2, traidorSalvou: 35, cumplice: -10, fugiuGolpe: -8, conversou: 0.4, festa: 2, justica: 4, cruel: -9, salvou: 6, trono: 14, navio: 1, mortos: 0.6 }, GERAL = new Set(['piratas']);
 const LISTA = ['leal', 'alegre', 'leal', 'alegre', 'orgulhoso', 'medroso', 'ambicioso'], PALAVRA = (l) => l > 75 ? 'Daria a vida por você' : l > 50 ? 'Leal' : l > 32 ? 'Satisfeito' : l > 20 ? 'Resmungando' : 'Prestes a trair';
 const MAR = ['Bom vento hoje.', 'Rema, rema, que a sopa esfria.', 'Vi um corvo. Terra perto.', 'Se aparecer vela negra, eu fico com o maior.', 'Meu avô remou aqui. Sem banco.', 'Esse navio range bonito.'], MAR_RUIM = ['Remar de graça cansa mais.', 'Tem gente aqui contando os dias.', 'Bonito navio. Pena quem manda.'];
@@ -22,7 +22,7 @@ export class Lacos {
 
   // ---------- ação e reação ----------
   feito(tipo, n) {
-    this.G.lendas?.pesou(tipo); const b = this.b, p = PESO[tipo] || 0, r = this.casa; for (const k of GERAL.has(tipo) ? ['hrafnvik', 'skogar', 'vetrheim', 'eldmark'] : [r]) b.fama[k] = lim((b.fama[k] || 0) + p, -100, 100); if (n && ['bateu', 'provocou', 'presente', 'favor', 'perdoou', 'prendeu'].includes(tipo)) { b.lembra[CHAVE(n)] = tipo === 'perdoou' ? 'roubou' : tipo; this.G.hud.nota(`${n.nome} vai se lembrar disso`, p >= 0); }
+    this.G.lendas?.pesou(tipo); const b = this.b, p = PESO[tipo] || 0, r = this.casa; for (const k of GERAL.has(tipo) ? ['hrafnvik', 'skogar', 'vetrheim', 'eldmark', 'galdrheim'] : [r]) b.fama[k] = lim((b.fama[k] || 0) + p, -100, 100); if (n && ['bateu', 'provocou', 'presente', 'favor', 'perdoou', 'prendeu'].includes(tipo)) { b.lembra[CHAVE(n)] = tipo === 'perdoou' ? 'roubou' : tipo; this.G.hud.nota(`${n.nome} vai se lembrar disso`, p >= 0); }
     if (C.BOATO[tipo]) { b.boatos = [{ t: tipo, alvo: n?.nome || '', r }, ...b.boatos.filter((x) => x.t !== tipo)].slice(0, 8); } if (tipo === 'bateu') for (const m of b.tripulacao) m.leal = lim(m.leal - (m.ind === 'leal' ? 6 : 3), 0, 100);
     const v = this.G.vila; if (n && v && tipo === 'bateu') for (const o of v.npcs) if (o !== n && dist(o, n) < 14) v.marcar(o, -6); if (n && v && ['favor', 'presente'].includes(tipo)) for (const o of v.npcs) if (o !== n && dist(o, n) < 8) v.marcar(o, 1);
   }

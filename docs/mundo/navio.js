@@ -70,7 +70,7 @@ export const PIRATAS = ['viloes-12', 'viloes-17', 'viloes-26', 'viloes-21'], CAP
 export class Frota {
   constructor(G, touch) {
     Object.assign(this, { G, touch, todos: [], bordo: null, piratas: [], mercadores: [], lotes: new Map(), cx: [], prox: 16, vencidos: 0, cacas: new Map() }); G.frota = this;
-    this.guarda = new Map(); this.navio = this.novo('navio', 'meu'); this.navio.livre = true; this.vazio = this.navio; this.bote = this.novo('bote', 'meu'); for (let i = 0; i < 2; i++) { const m = this.novo('navio', 'mercador'); m.rota = i ? ['vetrheim', 'eldmark', 'hrafnvik'] : ['hrafnvik', 'skogar', 'vetrheim']; m.k = 0; const P = this.fora(m.rota[0], 60); m.por(P.x, P.z, 0); m.o.visible = true; m.pano = 0.6; this.mercadores.push(m); }
+    this.guarda = new Map(); this.navio = this.novo('navio', 'meu'); this.navio.livre = true; this.vazio = this.navio; this.bote = this.novo('bote', 'meu'); for (let i = 0; i < 2; i++) { const m = this.novo('navio', 'mercador'); m.rota = i ? ['vetrheim', 'eldmark', 'hrafnvik'] : ['hrafnvik', 'skogar', 'galdrheim', 'vetrheim']; m.k = 0; const P = this.fora(m.rota[0], 60); m.por(P.x, P.z, 0); m.o.visible = true; m.pano = 0.6; this.mercadores.push(m); }
     this.reserva = [0, 1].map(() => { const p = this.novo('navio', 'pirata'); p.livre = true; return p; }); this.atracar('hrafnvik'); this.trafego = new Trafego(this, touch);
   }
   modelo(tipo, cor) { const k = tipo + cor; if (!this.cacas.has(k)) this.cacas.set(k, tipo === 'bote' ? obras.bote(this.G.cen) : obras.barco(this.G.cen, { remos: false, conves: true, cores: VELAS[cor], ...(cor === 'pirata' ? { escudos: [['#1f1c1c', '#7a1c14'], ['#2a2624', '#8a8172'], ['#5a1711', '#1c1918'], ['#1f1c1c', '#4d4a45']] } : {}) })); return this.cacas.get(k).clone(); }
