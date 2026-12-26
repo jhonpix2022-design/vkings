@@ -4,8 +4,8 @@ import { Obra, viga, mover, tora, varrer, rocha, pintar, rr, n3 } from './formas
 import { telhado, lampiao } from './cidade.js'; import { janela, porta, texturas } from './burgo.js'; import { barril, dragao, escudo, CORES } from './obras.js';
 const PI = Math.PI, ESCURA = '#a39787', CLARA = '#dccdb8', TORA = ['#b79a78', '#a98b69', '#c2a684', '#9c8062'];
 const corpos = new Map();
-function corpo(cen, n) { // tudo que não toca o chão: uma malha por modelo, repetida em todas as cabanas iguais
-  const k = n % 3 + (n % 2) * 3 + n % 4 * 6; if (corpos.has(k)) return corpos.get(k).clone(); const o = new Obra(cen), y = 0, H = 9 * 0.262, teto = ['palha', 'telha', 'palha'][n % 3]; const w = [2.9, 2.6, 3.2][n % 3], d = [2.3, 2.2, 2.4][n % 3], r = 0.145, passo = 0.262, N = 9, px = [0.7, -0.6, 0][n % 3], vao = 0.62, h0 = N * passo + 0.1, h1 = h0 + [1.75, 2.25, 1.6][n % 3], lx = px > 0 ? -1 : 1, cx = px > 0 ? w * 0.55 : -w * 0.55, cz = -0.7;
+function corpo(cen, n, filtro, et = 0) { // tudo que não toca o chão: uma malha por modelo, repetida em todas as cabanas iguais
+  const k = n % 3 + (n % 2) * 3 + n % 4 * 6 + et * 100; if (corpos.has(k)) return corpos.get(k).clone(); const o = new Obra(cen), y = 0, H = 9 * 0.262, teto = ['palha', 'telha', 'palha'][n % 3]; const w = [2.9, 2.6, 3.2][n % 3], d = [2.3, 2.2, 2.4][n % 3], r = 0.145, passo = 0.262, N = 9, px = [0.7, -0.6, 0][n % 3], vao = 0.62, h0 = N * passo + 0.1, h1 = h0 + [1.75, 2.25, 1.6][n % 3], lx = px > 0 ? -1 : 1, cx = px > 0 ? w * 0.55 : -w * 0.55, cz = -0.7;
   // toras cruzadas nos cantos, com a porta aberta na parede da frente
   const deitada = (x0, x1, h, z, eixo) => { const L = x1 - x0; if (L < 0.12) return; const q = r * rr(0.93, 1.05), g = tora(q, q * rr(0.88, 1), L, { lados: 9, seg: 2, cor: TORA[(rr(0, 1) * 4) | 0], tampa: true }); if (eixo) g.rotateX(PI / 2).translate(z, h, x0); else g.rotateZ(-PI / 2).translate(x0, h, z); o.por('casca', g); };
   const jx = px > 0 ? -1.25 : px < 0 ? 1.15 : 1.95, jv = 0.48, jy = [1.0, 1.9];
@@ -22,9 +22,9 @@ function corpo(cen, n) { // tudo que não toca o chão: uma malha por modelo, re
   lampiao(o, px + (px > 0 ? 1 : px < 0 ? -1 : -1) * 0.95, y + 1.75, d + 0.3); if (n % 2) escudo(o, px - lx * 1.25, y + 1.5, d + 0.2, 0.36, CORES[n % 4]);
   // chifres de cervo sobre a porta
   for (const s of [-1, 1]) { o.por('casca', pintar(varrer([[px + s * 0.03, y + 2.32, d + 0.2], [px + s * 0.2, y + 2.4, d + 0.32], [px + s * 0.34, y + 2.62, d + 0.34], [px + s * 0.3, y + 2.86, d + 0.32]], [[0.026], [0.024], [0.018], [0.006]], { lados: 6, seg: 8 }), '#e6d8bc'), pintar(varrer([[px + s * 0.24, y + 2.45, d + 0.32], [px + s * 0.44, y + 2.52, d + 0.36], [px + s * 0.5, y + 2.66, d + 0.38]], [[0.018], [0.014], [0.005]], { lados: 5, seg: 5 }), '#e6d8bc')); }
-  const g = o.fim(); corpos.set(k, g); return g.clone();
+  filtro?.(o); const g = o.fim(); corpos.set(k, g); return g.clone();
 }
-export function cabana(cen, alt, n = 0) {
+export function cabana(cen, alt, n = 0, filtro, et = 0) { // filtro e et: casa ainda em obras
   texturas(cen); const o = new Obra(cen); const w = [2.9, 2.6, 3.2][n % 3], d = [2.3, 2.2, 2.4][n % 3], passo = 0.262, N = 9, px = [0.7, -0.6, 0][n % 3], vao = 0.62, h0 = N * passo + 0.1, h1 = h0 + [1.75, 2.25, 1.6][n % 3], lx = px > 0 ? -1 : 1, cx = px > 0 ? w * 0.55 : -w * 0.55, cz = -0.7; const fr = Math.max(alt(0, d + 0.4), alt(-1, d), alt(1, d)), y = fr + 0.24, topo = y + h1 + 0.75, caixas = [[0, 0, w + 0.2, d + 0.2]], pilares = [];
   // alicerce de pedra até o chão mais baixo
   for (const [ax, az, bx, bz] of [[-w, -d, w, -d], [-w, d, w, d], [-w, -d, -w, d], [w, -d, w, d]]) { const L = Math.hypot(bx - ax, bz - az), k = Math.round(L / 0.52); for (let i = 0; i <= k; i++) { const x = ax + (bx - ax) * i / k, z = az + (bz - az) * i / k; for (let h = y - 0.1; h > alt(x, z) - 0.32; h -= 0.36) o.por('pedra', rocha(1, x * 5 + z * 9 + h).scale(0.36, 0.24, 0.3).translate(x + rr(-0.04, 0.04), h - 0.04, z)); } }
@@ -34,7 +34,7 @@ export function cabana(cen, alt, n = 0) {
   if (n % 3 === 2) { for (const x of [-1.5, 1.5]) { const b = alt(x, d + 1.5) - 0.2; o.por('casca', tora(0.1, 0.085, y + 2.35 - b, { lados: 9, seg: 2 }).translate(x, b, d + 1.5)); pilares.push([x, d + 1.5]); } }
   // pilha de lenha na lateral, barril, lampião e um escudo velho na parede
   const X = lx * (w + 0.75); for (let c = 0; c < 4; c++) for (let k = 0; k < 7 - c; k++) { const z = -1.1 + k * 0.26 + c * 0.13, b = alt(-X, z); o.por('casca', mover(tora(0.12, 0.11, 0.62, { lados: 7, seg: 1, cor: TORA[(k + c) % 4] }).rotateZ(-PI / 2), -X - 0.31, b + 0.12 + c * 0.21, z)); } caixas.push([-X, -0.3, 0.36, 1, 1]); barril(o, lx * (w - 0.35), alt(lx * (w - 0.35), d + 0.55), d + 0.55, 0.85); pilares.push([lx * (w - 0.35), d + 0.55]);
-  const g = o.fim(), c = corpo(cen, n); c.position.y = y; g.add(c); return { g, w, d, y, porta: { x: px, z: zp }, caixas, pilares, fumo: { x: cx, y: topo + 0.1, z: cz }, luz: { x: px, y: y + 1.7, z: d + 0.7 }, lado: lx };
+  const g = o.fim(); if (et !== 1) { const c = corpo(cen, n, filtro, et); c.position.y = y; g.add(c); } return { g, w, d, y, porta: { x: px, z: zp }, caixas, pilares, fumo: { x: cx, y: topo + 0.1, z: cz }, luz: { x: px, y: y + 1.7, z: d + 0.7 }, lado: lx };
 }
 // canteiro de ervas ou colmeias: o que diferencia a casa de cada um
 export function quintal(cen, tipo, alt) {

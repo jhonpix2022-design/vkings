@@ -264,6 +264,9 @@ export const boxes = [], moveis = []; // moveis: mastros e bancos dos navios, qu
 export function addCircle(x, z, r) {
   for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = key(x + i * 8, z + j * 8); if (!hash.has(k)) hash.set(k, []); hash.get(k).push([x, z, r]); }
 }
+export function tirarCirculo(x, z) { // uma árvore ou pedra que saiu do caminho
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const k = key(x + i * 8, z + j * 8), l = hash.get(k); if (l) hash.set(k, l.filter((c) => Math.abs(c[0] - x) > 0.01 || Math.abs(c[1] - z) > 0.01)); }
+}
 export function collide(p, rad) { // empurra p para fora dos obstáculos
   const l = hash.get(key(p.x, p.z));
   if (l) for (const [x, z, r] of l) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = r + rad; if (d < m && d > 1e-4) { p.x = x + dx / d * m; p.z = z + dz / d * m; } }

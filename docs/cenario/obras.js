@@ -18,7 +18,7 @@ export function dragao(s, cor = TALHA) {
 const ferro = (g) => pintar(g.index ? g.toNonIndexed() : g, '#ffffff');
 const aro = (r, t, h) => { const g = new THREE.LatheGeometry([[r, -h / 2], [r + t, -h / 2], [r + t, h / 2], [r, h / 2]].map(([x, y]) => new THREE.Vector2(x, y)), 28); return ferro(g); };
 
-export function casa(cen, L, telhado = 'telha') {
+export function casa(cen, L, telhado = 'telha', filtro) {
   const o = new Obra(cen), Wd = 3.3, m = 2.1, W = Wd + 0.65, suj = chao(0.2, 1.1);
   const perfil = (u, t) => [1.75 + (3.9 + u * u * 1.05) * t ** 0.85, W * (1 - 0.1 * u * u) * (1 - t) ** 0.8]; // altura, meia-largura
   const altura = (u, z) => perfil(u, clamp(1 - (Math.abs(z) / (W * (1 - 0.1 * u * u))) ** 1.25))[0];
@@ -46,7 +46,7 @@ export function casa(cen, L, telhado = 'telha') {
   // cumeeira e tábuas da empena com dragões
   const cu = []; for (let i = 0; i <= 10; i++) { const u = i / 10 * 2 - 1; cu.push([u * (L + 0.85), perfil(u, 1)[0] + esp + 0.02, 0]); } o.por('tabua', varrer(cu, cu.map(() => [0.17, 0.13]), { cor: CLARA, seg: 24, uv: [0.23, 0.5], quad: 4 }));
   for (const e of [-1, 1]) { for (const s of [-1, 1]) { const b = []; for (let k = 0; k <= 8; k++) { const [y, z] = perfil(1, k / 8); b.push([e * (L + 0.8), y + esp * 0.35 + 0.02, s * Math.max(0.02, z + (k ? 0 : 0.12))]); } o.por('tabua', varrer(b, b.map(() => [0.16, 0.06]), { cor: TALHA, seg: 20, uv: [0.23, 0.5], quad: 5 })); } const d = dragao(0.9); if (e < 0) d.rotateY(PI); o.por('tabua', d.translate(e * (L + 0.62), perfil(1, 1)[0] + 0.16, 0)); }
-  const G = o.fim({ tabua: {} }); return G;
+  filtro?.(o); const G = o.fim({ tabua: {} }); return G;
 }
 function suave(g) { // normais contínuas em malha solta
   g.computeVertexNormals(); const p = g.attributes.position, n = g.attributes.normal, m = new Map(), ch = (i) => `${p.getX(i).toFixed(3)},${p.getY(i).toFixed(3)},${p.getZ(i).toFixed(3)}`; for (let i = 0; i < p.count; i++) { const k = ch(i), v = m.get(k) || m.set(k, new THREE.Vector3()).get(k); v.x += n.getX(i); v.y += n.getY(i); v.z += n.getZ(i); } for (const v of m.values()) v.normalize(); for (let i = 0; i < p.count; i++) { const v = m.get(ch(i)); if (v.x * n.getX(i) + v.y * n.getY(i) + v.z * n.getZ(i) > 0.5) n.setXYZ(i, v.x, v.y, v.z); } return g;

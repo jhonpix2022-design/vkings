@@ -1,7 +1,7 @@
 // Entrar nas casas: quem abre a porta, o que acontece lá dentro e a volta para a rua.
 import * as THREE from 'three';
 import { heightAt, collide, blocked, plataforma, boxes, U } from '../world.js';
-import { comodo } from '../cenario/interiores.js'; import { acender } from '../cenario/burgo.js';
+import { comodo, cama, bau } from '../cenario/interiores.js'; import { acender } from '../cenario/burgo.js';
 import { Vila, Mapa, sort, dist, rumoDe } from '../vila/vila.js'; import { POR_ID } from '../chars/catalogo.js'; import { carregarRostos } from '../chars/vida.js';
 import * as F0 from '../vila/falas.js'; import * as T from '../vila/falas-casas.js';
 const PI = Math.PI, R = Math.random, HX = 2600, HZ = 2600, HY = 150, PRECO = 400, $ = (s) => document.querySelector(s);
@@ -23,13 +23,16 @@ class Lar extends Vila {
   extras(n) { const p = this.papo; if (p?.n !== n || p.ocupado > this.t) return []; return n.escolhas || this.casas.servicos(n); }
 }
 
+function aposentos(cen, q) { // no castelo do jogador, a cama e o baú ficam atrás do trono
+  const x = q.w / 2 - 2.2, z = -q.d / 2 + 1.7, a = cama(cen, ['#5a2430', '#c79a3a'], true), b = bau(cen); for (const [o, X] of [[a, -x], [b, x]]) { const g = o.fim ? o.fim() : o; g.position.set(X, 0, z); q.g.add(g); } q.caixas.push([-x, z, 0.95, 1.15, 0.9], [x, z, 0.5, 0.35, 0.8]); q.P.cama = { x: -x + 1.4, z: z + 0.9 }; q.P.bau = { x, z: z + 0.75 };
+}
 export class Casas {
   constructor(G, M) { Object.assign(this, { G, M, ativo: false, prontas: new Map(), t: 0 }); G.casas = this; plataforma(HX, HZ, 0, 16, 22, () => HY); }
   get s() { const b = this.M.bolsa; return (b.casas ||= { minha: null, cofre: 0, roubo: {}, lidos: [], nao: {} }); }
   recomecar() { this.desligar(); this.saindo = this.expulso = this.dormindo = false; this.lendo = this.curaT = 0; for (const r of this.G.reinos || []) for (const h of r.portasCasa || []) h.dono = null; } // outra saga: ninguém lembra de ninguém
-  get id() { return this.h ? `c:${this.h.r.id}:${this.h.i}` : ''; }
+  get id() { return this.h?.obra ? `o:${this.h.obra.s}:${Math.round(this.h.c.x)}:${Math.round(this.h.c.z)}` : this.h ? `c:${this.h.r.id}:${this.h.i}` : ''; }
   portas(r) { return (r.portasCasa ||= [...(r.id === 'hrafnvik' ? this.G.world.lugares.casas : r.casas || []).map((c, i) => ({ r, i, c })), ...(r.cidade?.portas || []).map((c, k) => ({ r, i: 900 + k, c })), ...(r.cabanas || []).map((c, k) => ({ r, i: 700 + k, c }))]); }
-  minha(h) { const m = this.s.minha; return !!m && m.r === h.r.id && m.i === h.i; }
+  minha(h) { if (h?.obra) return true; const m = this.s.minha; return !!m && m.r === h.r.id && m.i === h.i; }
   noite() { return (this.G.hora || 0) > 2.3; }
   povo() { return this.M.povos[this.M.casa]; }
   // o dono: alguém da vila que mora ali; onde ninguém conhecido mora, uma família própria daquela casa
@@ -49,10 +52,10 @@ export class Casas {
   amigo(h) { const d = this.dono(h), v = this.povo(); return !!d && !!v && v.rel(d) >= 25; }
 
   // ---------- à porta ----------
-  perto() { const { G } = this, r = G.reinos.find((x) => x.id === this.M.casa), p = G.pl.pos; if (!r) return null; let m = null, md = 2.1; for (const h of this.portas(r)) { const d = dist(h.c, p); if (d < md) { md = d; m = h; } } return m; }
+  perto() { const { G } = this, r = G.reinos.find((x) => x.id === this.M.casa), p = G.pl.pos; if (!r) return null; let m = null, md = 2.1; for (const h of [...this.portas(r), ...(G.construcao?.portas() || [])]) { const d = dist(h.c, p); if (d < md) { md = d; m = h; } } return m; }
   asks() {
     const { G } = this, pl = G.pl; if (this.indo || this.saindo) return null; if (this.ativo) return this.asksDentro(); const v = G.vila; if (!v || v !== this.povo() || v.papo || v.foco || v.crime.n || v.alarme > v.t || G.lacos.golpe) return null; const h = this.perto(); if (!h) return null; const t = h.c.tipo;
-    if (this.minha(h)) return { t: 'Entrar em casa', f: () => this.entrar(h) }; if (t === 'venda') return { t: `Ver a casa à venda (${PRECO} de ouro)`, f: () => this.venda(h, v) };
+    if (this.minha(h)) return { t: h.obra ? `Entrar: ${h.c.nome}` : 'Entrar em casa', f: () => this.entrar(h) }; if (t === 'venda') return { t: `Ver a casa à venda (${PRECO} de ouro)`, f: () => this.venda(h, v) };
     if (t === 'salao') return this.noite() && G.lacos.fama(h.r.id) < 15 ? { t: 'O salão abre de manhã', f: () => { G.audio.clang(false); G.hud.nota('À noite, só quem é querido em Galdrheim entra no salão', false); } } : { t: 'Entrar no salão do castelo', f: () => this.entrar(h) };
     if (t) return { t: `Entrar: ${h.c.nome}`, f: () => this.entrar(h) }; const d = this.dono(h); if (this.amigo(h)) return { t: `Entrar na casa de ${d.nome}`, f: () => this.entrar(h) }; return { t: d.mem[1] ? `Bater à porta de ${d.nome}` : 'Bater na porta', f: () => this.bater(h, v) };
   }
@@ -73,10 +76,10 @@ export class Casas {
     const { G, M } = this, p = G.pl; if (this.indo || this.ativo) return; this.indo = true; const br = $('#breu'); br.classList.add('ja', 'on'); G.audio.noise(420, 140, 0.35, 0.3, 'lowpass'); G.audio.tone(210, 150, 0.4, 0.06, 'sawtooth'); const v = this.povo(); v?.fecharPapo(); v.crime.n = 0; const save = G.save;
     await new Promise((ok) => setTimeout(ok, 420)); const fim = () => { this.indo = false; br.classList.remove('on'); setTimeout(() => br.classList.remove('ja'), 500); }; if (p.dead || G.save !== save || G.mode === 'title' || G.mode === 'load') return fim();
     try {
-      const t = this.minha(h) || h.c.tipo === 'venda' ? 'minha' : h.c.tipo || 'casa', k = h.r.id + h.i + t; let q = this.prontas.get(k); if (!q) { q = comodo(G.cen, t, h.i, h.r.id); q.g.position.set(HX, HY, HZ); this.prontas.set(k, q); if (this.prontas.size > 4) { const [k0, a] = this.prontas.entries().next().value; a.g.traverse((o) => o.geometry?.dispose()); this.prontas.delete(k0); } }
+      const t = h.obra?.t === 'castelo' ? 'salao' : this.minha(h) || h.c.tipo === 'venda' ? 'minha' : h.c.tipo || 'casa', k = h.r.id + h.i + t + (h.obra ? 'o' : ''); let q = this.prontas.get(k); if (!q) { q = comodo(G.cen, t, h.i, h.r.id); if (h.obra?.t === 'castelo') aposentos(G.cen, q); q.g.position.set(HX, HY, HZ); this.prontas.set(k, q); if (this.prontas.size > 4) { const [k0, a] = this.prontas.entries().next().value; a.g.traverse((o) => o.geometry?.dispose()); this.prontas.delete(k0); } }
       this.h = h; this.q = q; this.volta = { x: h.c.x, z: h.c.z, yaw: h.c.yaw + PI }; this.forcado = !!forcado; this.caixas = q.caixas.map(([x, z, w, d, baixo, a]) => ({ x: HX + x, z: HZ + z, a, w, d, ...(baixo ? { baixo } : {}) })); boxes.push(...this.caixas); G.scene.add(q.g); G.world.fires.push(...(this.fogos = q.fogos.map((f) => ({ ...f, x: HX + f.x, y: HY + f.y, z: HZ + f.z }))));
       this.lar ||= new Lar(G.elenco.sis, G, this); this.lar.arrumar(q, h, v); const L = h.c.tipo === 'venda' ? [] : this.moradores(h); this.ativo = true; for (const m of L) if (m.orig) { const n = m.orig; v.soltar(n); n.x = h.c.x; n.z = h.c.z; n.fase = 'livre'; n.ate = v.t + 6; n.cam = null; } M.trocarVila(this.lar); await Promise.race([this.lar.trazer(L).catch((e) => console.warn('Casa:', e)), new Promise((ok) => setTimeout(ok, 2500))]); if (!this.ativo) return fim(); // a saga pode ter sido trocada durante a espera
-      const w = G.world; w.sea.visible = false; if (w.fiordes) w.fiordes.visible = false; p.place(HX, HZ + q.d / 2 - (t === 'salao' ? 3.2 : 1.9)); p.pos.y = HY; p.yaw = PI; G.cam.yaw = 0; G.cam.pitch = 0.16; G.cam.at.copy(p.pos).y += 1.6; G.cam.d = 1.6; const nome = this.minha(h) ? 'Sua casa' : h.c.tipo === 'venda' ? 'Casa à venda' : h.c.nome || (this.dono(h) ? `${h.c.cabana ? "Cabana" : "Casa"} de ${this.dono(h).nome}` : 'Casa'); this.nome = nome; G.hud.toast(nome, this.minha(h) ? 'A lareira está acesa' : L.length ? '' : 'Não há ninguém em casa', 3);
+      const w = G.world; w.sea.visible = false; if (w.fiordes) w.fiordes.visible = false; p.place(HX, HZ + q.d / 2 - (t === 'salao' ? 3.2 : 1.9)); p.pos.y = HY; p.yaw = PI; G.cam.yaw = 0; G.cam.pitch = 0.16; G.cam.at.copy(p.pos).y += 1.6; G.cam.d = 1.6; const nome = h.obra ? h.c.nome : this.minha(h) ? 'Sua casa' : h.c.tipo === 'venda' ? 'Casa à venda' : h.c.nome || (this.dono(h) ? `${h.c.cabana ? "Cabana" : "Casa"} de ${this.dono(h).nome}` : 'Casa'); this.nome = nome; G.hud.toast(nome, this.minha(h) ? 'A lareira está acesa' : L.length ? '' : 'Não há ninguém em casa', 3);
       this.t = 0; const d = this.lar.npcs[0]; if (forcado && d) this.lar.depois(0.8, () => this.expulsar(d, T.EXPULSA.arrombou, 2)); else if (d && t !== 'salao') this.lar.depois(1.2, () => { if (this.lar.papo) return; d.notaAte = this.lar.t + 5; d.sauda = this.lar.t; this.lar.dizer(d, d.loja ? sort(T.LOJA[d.loja].ola) : this.lar.txt(this.amigo(h) ? T.DENTRO.amigo : T.DENTRO.novo, d), { prio: 3, gesto: 1, humor: 0.6 }); }); M.keep();
     } catch (e) { console.warn('Casa:', e); this.desligar(); p.place(h.c.x, h.c.z); }
     fim();

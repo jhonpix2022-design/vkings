@@ -126,10 +126,12 @@ section#loja{justify-content:flex-start;gap:12px;padding-block:clamp(14px,4vh,44
 </div>
 <div id="touch">
   <div id="stick"><i></i></div>
-  <button data-k="attack">Atacar</button><button data-k="block">Escudo</button><button data-k="dodge">Rolar</button><button data-k="jump">Pular</button><button data-k="use">Usar</button><button data-k="prov">Provocar</button><button data-k="arco">Arco</button><button data-k="cavalo">Cavalo</button><button data-k="mapa">Mapa</button><button data-k="bando">Bando</button><button data-k="mochila">Itens</button><button data-k="amigos">Amigos</button><button data-k="mais" aria-expanded="false">Menu</button><button data-k="pause">Pausa</button>
+  <button data-k="attack">Atacar</button><button data-k="block">Escudo</button><button data-k="dodge">Rolar</button><button data-k="jump">Pular</button><button data-k="use">Usar</button><button data-k="prov">Provocar</button><button data-k="arco">Arco</button><button data-k="cavalo">Cavalo</button><button data-k="mapa">Mapa</button><button data-k="bando">Bando</button><button data-k="mochila">Itens</button><button data-k="amigos">Amigos</button><button data-k="obra">Construir</button><button data-k="mais" aria-expanded="false">Menu</button><button data-k="pause">Pausa</button>
 </div>
 <section class="screen" id="amigos" hidden><h2>Jogar junto</h2><p class="ouro"></p><div class="itens"></div><div class="conversa"></div><form autocomplete="off"><input type="text" id="a-fala" maxlength="120" placeholder="Escreva para quem está jogando" aria-label="Mensagem"><button type="submit">Falar</button></form><div class="row gestos"><button data-a="g:acena">Acenar</button><button data-a="g:brinda">Brindar</button><button data-a="g:calma">Pedir calma</button></div><div class="row"><button data-a="convite" hidden>Copiar link deste mundo</button><button data-a="rosto">Trocar rosto e cabelo</button></div><div class="row"><button class="main" data-a="fechar">Fechar</button></div></section>
 <section class="screen" id="loja" hidden><h2></h2><p class="ouro"></p><div class="abas" hidden></div><div class="itens"></div><div class="row"><button class="main" data-i="sair">Fechar</button></div></section>
+<section class="screen" id="obra" hidden><h2>Construir</h2><div class="mats"></div><div class="itens"></div><small>Junte madeira nas árvores, pedra e ferro nas pedras grandes. Telha se compra ou se faz no forno.</small><div class="row"><button class="main" data-i="sair">Fechar</button></div></section>
+<div id="planta" hidden><p><b></b><small></small></p><button type="button" data-p="sim">Marcar</button><button type="button" data-p="gira">Girar</button><button type="button" data-p="fora">Desistir</button></div>
 <section class="screen" id="mochila" hidden><h2>Inventário</h2><p class="ouro"></p><div class="itens"></div><small>Se você morrer, perde metade do que está aqui.</small><div class="row"><button class="main" data-a="fechar">Fechar</button></div></section>
 <section class="screen" id="herdeiro" hidden><h2>Um lugar à mesa</h2><p id="h-quem"></p><form autocomplete="off"><label class="campo"><span>Nome do herdeiro</span><input type="text" id="h-nome" maxlength="18" required></label><div class="row"><button class="main" type="submit">Ficar em Valhalla</button><button type="button" id="h-volta">Pensar melhor</button></div></form></section>
 <section class="screen" id="bando" hidden><h2>Tripulação</h2><div class="abas"><button data-b="tripulacao">Tripulação</button><button data-b="bando">Meu bando</button><button data-b="lendas">Lendas</button></div><p class="ouro"></p><div class="itens"></div><div class="row"><button class="main" data-a="fechar">Fechar</button></div></section>
@@ -169,6 +171,7 @@ section#loja{justify-content:flex-start;gap:12px;padding-block:clamp(14px,4vh,44
     <dt>R</dt><dd>provocar um morador; comer carne quando ferido</dd>
     <dt>1 a 5</dt><dd>na conversa: convidar, presentear, ajudar</dd>
     <dt>C</dt><dd>tripulação, seu bando e as lendas vivas e mortas</dd>
+    <dt>B</dt><dd>construir: do barraco ao castelo, com madeira, pedra, ferro e telha</dd>
     <dt>I</dt><dd>inventário: armas, escudos e armaduras</dd>
     <dt>T</dt><dd>jogar junto: ver quem está online, conversar, ir até a pessoa</dd>
     <dt>M</dt><dd>mapa dos cinco reinos</dd>

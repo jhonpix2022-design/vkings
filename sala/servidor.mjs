@@ -59,7 +59,7 @@ async function arquivo(q, r, url) {
 }
 
 // ---------- a sala: quem está jogando ----------
-const CAMPOS = new Set(['v', 'n', 'e', 'p', 'a', 'h', 'r', 'g', 'b', 'l', 'c', 'q', 'k', 'w', 'z', 'o', 't', 'm', 's']), jogadores = new Map(), mundos = new Map(), PERTO = 220;
+const CAMPOS = new Set(['v', 'n', 'e', 'p', 'a', 'h', 'r', 'g', 'b', 'l', 'c', 'q', 'k', 'w', 'z', 'o', 't', 'm', 's', 'y']), jogadores = new Map(), mundos = new Map(), PERTO = 220;
 const lugar = (s) => (Array.isArray(s.p) && Number.isFinite(s.p[0]) && Number.isFinite(s.p[2]) ? s.p : null), junta = (a, b) => { for (const k in b) a[k] = b[k]; return a; };
 // ---------- corpos e covas: a mesma lista para todos do mundo (fica na memória; se o servidor reinicia, quem está jogando conta de novo) ----------
 const terras = new Map(), CORPOS = 40, COVAS = 60, APODRECE = 5400, numero = (v, a, b) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : 0), texto = (v, n) => (typeof v === 'string' ? v.replace(/[\p{C}]/gu, '').trim().slice(0, n) : '');
