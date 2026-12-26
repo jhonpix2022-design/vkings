@@ -6,6 +6,7 @@ const R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * 
 const NOMER = { hrafnvik: 'Hrafnvik', skogar: 'Skógarheim', vetrheim: 'Vetrheim', galdrheim: 'Galdrheim', eldmark: 'Eldmark' };
 const CLAS = ['o clã da Serpente Negra', 'os Queima-Vilas', 'os filhos de Drakmar', 'o clã do Lobo Magro'];
 const GRITA = { aviso: ['Às armas! Às armas!', 'Escudos no portão! Eles estão vindo!', 'Mulheres e crianças para dentro! Quem segura um machado, comigo!'], luta: ['Segurem a linha!', 'Por {r}!', 'Nem um passo atrás!', 'Empurrem de volta!'], onda: ['Tem mais vindo pela estrada!', 'Respirem. Eles não acabaram.'], fogo: ['A casa está queimando! Água!', 'Fogo! Tragam baldes!'], vence: ['{r} está de pé!', 'Corram! Contem aos seus o que viram aqui!', 'Vitória! Vitória!'], chefe: ['Queimem tudo! O ouro é nosso!', 'Quero a cabeça de quem está no trono!'] };
+const POR_DIA = 3, ESPERA = 2 * 3600e3;
 const CHAMAS = [[0, 0.6, true, 2.1], [2.1, 1.4, true, 1.7], [-1.7, 0.6, true, 1.8], [0.9, 3, false, 1.7], [0, -2.15, false, 1.3]]; // lugar de cada chama: para o lado, para dentro, se faz fumaça, tamanho
 const GENTE = ['viloes-18', 'viloes-11', 'viloes-03', 'viloes-22', 'viloes-26'], CHEFE = 'viloes-12', ALCANCE = 125;
 
@@ -26,14 +27,17 @@ export class Cerco {
   constructor(G, M, touch) { Object.assign(this, { G, M, touch, defesa: [], ativo: null, longe: null, fogos: [], t: 0 }); G.cerco = this; }
   get b() { const b = this.M.bolsa; return b.cercos ||= { prox: 420, venc: 0, saque: {} }; }
   em(v) { return !!this.ativo && this.ativo.v === v; }
-  vira(r) { return !this.ativo && this.b.prox - this.G.save.time < 150 && r === this.M.casa; }
+  // no máximo 3 ataques por dia de verdade (vira à meia-noite do aparelho), com pelo menos 2 horas entre um e outro
+  pode() { const b = this.b, t = Date.now(); if (b.dia !== new Date().toDateString()) { b.dia = new Date().toDateString(); b.hoje = 0; } if (b.ult > t) b.ult = t; return b.hoje < POR_DIA && t - (b.ult || 0) > ESPERA; }
+  contar() { const b = this.b; this.pode(); b.hoje++; b.ult = Date.now(); b.prox = this.G.save.time + 420; this.M.keep(); }
+  vira(r) { return !this.ativo && this.pode() && this.b.prox - this.G.save.time < 150 && r === this.M.casa; }
   saqueado(r) { return (this.b.saque[r] || 0) > this.G.save.time; }
   // ---------- começo ----------
   calmo() { const { G, M } = this, v = G.vila; return G.mode === 'play' && v?.r && v.npcs.length && !G.pl.dead && !G.alem && !v.papo && !v.fes && !v.crime.n && v.alarme < v.t && !G.lacos.golpe && !G.lacos.ladrao && !M.caindo && !G.historia?.quieto && !G.lendas.cena && !G.boss && !G.frota.piratas.some((p) => !p.afundando) && !G.enemies.some((e) => e.alive && e.dist < 30 && !['buried', 'idle', 'dead'].includes(e.state)); }
   tentar() {
-    const { G, M } = this, s = G.save, b = this.b; if (s.time < b.prox || this.ativo || this.longe) return; if (!this.calmo()) return; const v = G.vila, terra = !M.noMar() && !G.bar?.aqui(G.pl.pos, 90), perto = terra && dist(G.pl.pos, v.centro) < 200 && (v.pronta || v.r.id === 'hrafnvik'), outros = G.reinos.filter((r) => r.id !== v.r.id);
-    if (perto && (R() < 0.72 || b.venc === 0)) { if (this.deAmigo(v)) return; b.prox = s.time + rr(560, 860); this.iniciar(v); return; }
-    const r = sort(outros); this.longe = { r: r.id, ate: s.time + 330, noite: null }; b.prox = s.time + rr(560, 860); G.audio.horn(); G.hud.toast(`${r.nome} está sob ataque!`, 'Um corvo trouxe a notícia. Navegue até lá para defender o reino', 6); M.keep();
+    const { G, M } = this, s = G.save, b = this.b; if (s.time < b.prox || this.ativo || this.longe || !this.pode()) return; if (!this.calmo()) return; const v = G.vila, terra = !M.noMar() && !G.bar?.aqui(G.pl.pos, 90), perto = terra && dist(G.pl.pos, v.centro) < 200 && (v.pronta || v.r.id === 'hrafnvik'), outros = G.reinos.filter((r) => r.id !== v.r.id);
+    if (perto && (R() < 0.72 || b.venc === 0)) { if (this.deAmigo(v)) return; this.contar(); this.iniciar(v); return; }
+    const r = sort(outros); this.longe = { r: r.id, ate: s.time + 330, noite: null }; this.contar(); G.audio.horn(); G.hud.toast(`${r.nome} está sob ataque!`, 'Um corvo trouxe a notícia. Navegue até lá para defender o reino', 6); M.keep();
   }
   rumo(v) { // por qual portão eles vêm e onde se juntam antes de avançar
     const { G } = this, L = v.r.portoes || [], X = G.lida.mapa(v), op = []; for (const q of L) { if (v.r.id === 'hrafnvik' && !q.main && Math.abs(q.x) > 20) continue; let m = null, md = 1e9; for (const k in X) { const l = X[k]; let i = 0, d = 1e9; l.forEach((p, j) => { const e = dist(p, q); if (e < d) { d = e; i = j; } }); if (d < md) { md = d; m = [l, i]; } } const fora = (d) => ({ x: q.x + Math.sin(q.yaw) * d, z: q.z + Math.cos(q.yaw) * d }); let p = null; if (m && md < 22) for (const min of [24, 15, 9]) { for (const s of m[0].slice(m[1])) if (dist(s, q) > min && dist(s, v.centro) > dist(q, v.centro) + 6 && dist(s, q) < 60 && soloAt(s.x, s.z) > 0.7) { p = s; break; } if (p) break; } for (let d = 30; !p && d > 7; d -= 2) { const s = fora(d); if (soloAt(s.x, s.z) > 1 && !blocked(s.x, heightAt(s.x, s.z) + 1, s.z)) p = s; } if (p) op.push({ q, p, w: q.main ? 1 : 1.6 }); }
@@ -90,7 +94,7 @@ export class Cerco {
   seguirAmigo() { // sem ondas próprias: só alarme, guardas e recompensa
     const { G } = this, v = G.vila, a = v?.npcs.length && !G.alem ? this.deAmigo(v) : null, C = this.ativo;
     if (a && C && !C.alheio && a.peer < (G.juntos.eu || '~')) { for (const e of G.enemies) if (e.camp === 'cerco' && !e.reflexo) G.lacos.sumir(e); G.enemies = G.enemies.filter((e) => !e.gone); C.alheio = a.peer; C.fila = []; }
-    if (a && !this.ativo) { const [, , , qx, qz, px, pz] = a.cerco, q = (v.r.portoes || []).find((x) => dist(x, { x: qx, z: qz }) < 3); if (!q) return; this.iniciar(v, 1); const N = this.ativo; Object.assign(N, { alheio: a.peer, q, p: { x: px, z: pz }, casas: [] }); this.b.prox = Math.max(this.b.prox, G.save.time + 400); }
+    if (a && !this.ativo) { const [, , , qx, qz, px, pz] = a.cerco, q = (v.r.portoes || []).find((x) => dist(x, { x: qx, z: qz }) < 3); if (!q) return; this.iniciar(v, 1); const N = this.ativo; Object.assign(N, { alheio: a.peer, q, p: { x: px, z: pz }, casas: [] }); this.contar(); }
     const N = this.ativo; if (N?.alheio) { if (a) { N.some = 0; N.onda = Math.max(1, a.cerco[1]); N.nv = a.cerco[2]; N.fase = 'luta'; if (G.enemies.some((e) => e.reflexo && e.meu)) N.meus = Math.max(1, N.meus); } else if ((N.some = (N.some || 0) + 1) > 6) this.acabar(N.onda >= 3 ? 'vitoria' : 'fuga'); }
   }
   // ---------- objetivo, bússola e mapa ----------
