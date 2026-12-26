@@ -5,7 +5,7 @@ const R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * 
 export const VELAS_MAR = { v0: ['#e8d9b0', '#7a3b1e'], v1: ['#dfe6e2', '#2e5b6b'], v2: ['#f0d9a0', '#4d5a2a'], v3: ['#efe4d2', '#6b2b45'], v4: ['#d8c9a8', '#a86a1c'], v5: ['#eef0ea', '#33415e'] };
 export class Trafego {
   constructor(F, touch) {
-    Object.assign(this, { F, G: F.G, l: [], t: 0, falaT: 0 }); const nv = touch ? 4 : 7, np = touch ? 6 : 10;
+    Object.assign(this, { F, G: F.G, l: [], t: 0, falaT: 0 }); const nv = touch ? 5 : 10, np = touch ? 8 : 14;
     for (let i = 0; i < nv; i++) { const m = F.novo('navio', i % 3 === 1 ? 'mercador' : 'viajante', { vela: 'v' + i % 6, semPiso: true }); m.rota = this.rota(); m.k0 = 0; m.passo = 0; m.ritmoV = rr(0.5, 0.72); this.nomear(m, i); m.por(9000 + i * 60, 9000, 0); this.l.push(m); }
     for (let i = 0; i < np; i++) { const m = F.novo('bote', 'pescador', { semPiso: true }); this.nomear(m, i); m.por(9000 + i * 30, 8800, 0); this.l.push(m); }
     for (const m of F.mercadores) { this.nomear(m, 4); this.l.push(m); }

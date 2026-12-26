@@ -69,9 +69,9 @@ function ruidoTex() {
 export function materialSolo(c, I) {
   const S = c.solo;
   return tune(new THREE.MeshStandardMaterial({ roughness: 1 }), 'solo', (s) => {
-    Object.assign(s.uniforms, { uMap: { value: I.mapa }, uOrg: { value: I.org }, uNeve: { value: new THREE.Vector2(...I.neve) }, uTom: { value: new THREE.Vector3(...I.tom) }, uDet: U.uDet, tR: { value: ruidoTex() }, tC: { value: S.cor }, tN: { value: S.normal }, tO: { value: S.orm } });
+    Object.assign(s.uniforms, { uMap: { value: I.mapa }, uOrg: { value: I.org }, uNeve: { value: new THREE.Vector2(...I.neve) }, uTom: { value: new THREE.Vector3(...I.tom) }, uDet: U.uDet, uMolha: U.uMolha, tR: { value: ruidoTex() }, tC: { value: S.cor }, tN: { value: S.normal }, tO: { value: S.orm } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vN=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;uniform highp sampler2DArray tC,tN,tO;uniform sampler2D tR;uniform float uDet;uniform vec2 uNeve;uniform vec3 uTom;' + MAPFN + TRIP + `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;uniform highp sampler2DArray tC,tN,tO;uniform sampler2D tR;uniform float uDet,uMolha;uniform vec2 uNeve;uniform vec3 uTom;' + MAPFN + TRIP + `
       vec2 px,py,qx,qy;
       vec4 lc(float l,float k,vec2 o,float longe){vec2 p=vW.xz*k+o;vec3 a=textureGrad(tC,vec3(p,l),px*k,py*k).rgb;if(longe>.01){mat2 m=mat2(.8,.6,-.6,.8);vec2 q=m*vW.xz*k*.27;a=mix(a,textureGrad(tC,vec3(q,l),m*px*k*.27,m*py*k*.27).rgb,longe*.65);}return vec4(a,1.);}
       vec3 lo(float l,float k){return textureGrad(tO,vec3(vW.xz*k,l),px*k,py*k).rgb;}
@@ -93,7 +93,7 @@ export function materialSolo(c, I) {
           if(i==0)a*=mix(vec3(1.7,1.75,1.25),vec3(2.9,2.3,1.5),smoothstep(.3,.65,big+(gr-.5)*.12))*(.8+.45*mid);
           else if(i==1)a=mix(vec3(dot(a,vec3(.3,.6,.1))),a,.68)*vec3(1.42,1.4,1.36)*(.75+.45*mid);else if(i==4)a*=1.5;else if(i==3)a*=.95;}
         c+=a*q;rug+=O[i].y*q;ao+=O[i].x*q;}
-      float molh=smoothstep(.95,-.1,vW.y+(mid-.5)*.4);c*=mix(1.,.42,molh);rug=mix(rug,.32,molh*.8);
+      float molh=smoothstep(.95,-.1,vW.y+(mid-.5)*.4);c*=mix(1.,.42,molh);rug=mix(rug,.32,molh*.8);float poca=uMolha*(1.-sn)*smoothstep(.75,.95,gw.y);c*=mix(1.,.6,uMolha*(1.-sn)*(1.-molh));rug=mix(rug,mix(.62,.12,smoothstep(.5,.34,mid)*w[1]/soma),poca);nn*=mix(1.,.45,poca*smoothstep(.5,.34,mid)*w[1]/soma);
       c*=mix(1.,.62,smoothstep(.1,1.,copa));c*=mix(uTom,vec3(1.),sn);diffuseColor.rgb=c;vec3 Nw=normalize(gw+nn*mix(1.,.35,longe));`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rug,.2,1.);').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(Nw,0.)).xyz);');
   });

@@ -105,7 +105,7 @@ export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() },
   uGlow: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uAurora: { value: 0 },
   uPlayer: { value: new THREE.Vector3() }, uMap: { value: null }, uFogD: { value: 0.005 }, uDet: { value: 1 },
-  uOrg: { value: new THREE.Vector2() }, uVerde: { value: new THREE.Vector4(1, 1, 1, 24) }, uMar: { value: 0.75 }, uGelo: { value: 0 },
+  uOrg: { value: new THREE.Vector2() }, uVerde: { value: new THREE.Vector4(1, 1, 1, 24) }, uMar: { value: 0.75 }, uGelo: { value: 0 }, uTempo: { value: 0 }, uMolha: { value: 0 },
 };
 const half = THREE.DataUtils.toHalfFloat;
 for (const I of ILHAS) { const t = I.tex = new Uint16Array(V1 * V1 * 4); for (let p = 0; p < V1 * V1; p++) { t[p * 4] = half(I.H[p]); t[p * 4 + 1] = half(I.M[p]); t[p * 4 + 3] = half(1); } const m = I.mapa = new THREE.DataTexture(t, V1, V1, THREE.RGBAFormat, THREE.HalfFloatType); m.minFilter = m.magFilter = THREE.LinearFilter; m.needsUpdate = true; I.org = new THREE.Vector2(I.x, I.z); }
@@ -177,23 +177,23 @@ function sky() {
   const m = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false,
     vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 vD;uniform float uTime,uNight,uAurora;uniform vec3 uSunCol;${NOISE}${SKYFN}
+    fragmentShader: `varying vec3 vD;uniform float uTime,uNight,uAurora,uTempo;uniform vec3 uSunCol;${NOISE}${SKYFN}
     void main(){vec3 d=normalize(vD);vec3 c=skyBase(d);float s=max(dot(d,uSun),0.);
-      c+=uSunCol*(smoothstep(.9993,.9997,s)*mix(9.,2.2,uNight)+pow(s,700.)*.7);
+      c+=uSunCol*(smoothstep(.9993,.9997,s)*mix(9.,2.2,uNight)+pow(s,700.)*.7)*smoothstep(.5,.1,uTempo);
       if(d.y>0.){
         vec2 q=d.xz/(d.y+.16);
-        float st=step(.9965,hsh(floor(q*170.)))*uNight*smoothstep(.02,.3,d.y);
+        float st=step(.9965,hsh(floor(q*170.)))*uNight*smoothstep(.02,.3,d.y)*(1.-uTempo);
         c+=st*(.5+.5*sin(uTime*2.+q.x*300.))*.8;
         vec3 au=vec3(0);
         for(int i=0;i<7;i++){float k=float(i)/7.;vec2 a=d.xz/(d.y+.1)*(1.+k*.32);
           float w=a.y*.55+sin(a.x*.8+uTime*.06)*.75+fb(a*.9+uTime*.025)*1.7;
           float b=pow(max(0.,1.-abs(fract(w*.5)-.5)*3.4),3.);
           au+=mix(vec3(.05,1.,.5),vec3(.45,.2,1.),k)*b*(1.-k)*.21;}
-        c+=au*uAurora*smoothstep(.05,.3,d.y)*(1.-smoothstep(.75,1.,d.y)*.5);
+        c+=au*uAurora*(1.-uTempo)*smoothstep(.05,.3,d.y)*(1.-smoothstep(.75,1.,d.y)*.5);
         float n=fb(q*1.1+uTime*.006),n2=fb(q*2.7-uTime*.004+n);
-        float cl=smoothstep(.45,.8,n*.65+n2*.45)*smoothstep(.0,.2,d.y);
+        float cl=smoothstep(.45-uTempo*.5,.8-uTempo*.3,n*.65+n2*.45)*smoothstep(.0,.2-uTempo*.12,d.y);
         vec3 lit=mix(uHor*.62,uHor*.8+uGlow*(.3+1.2*pow(s,3.)),smoothstep(.75,.45,n));
-        c=mix(c,lit,cl*mix(.8,.4,uAurora));
+        lit=mix(lit,uHor*(.55+.6*smoothstep(.9,.25,n*.6+n2*.4)),uTempo);c=mix(c,lit,cl*mix(mix(.8,.4,uAurora),.95,uTempo));
       }
       gl_FragColor=vec4(c,1.);}`,
   });
@@ -236,25 +236,24 @@ function sea() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(I);
   const s = new THREE.Mesh(g, m); s.frustumCulled = false; s.renderOrder = 1; return s;
 }
-function fjords() { // montanhas distantes que fecham o horizonte
-  const pos = [], idx = [], S = 420, R = 26;
-  for (let i = 0; i <= S; i++) for (let j = 0; j <= R; j++) {
-    const a = i / S * Math.PI * 2, t = j / R, rad = 560 + t * 190;
-    const x = Math.cos(a), z = Math.sin(a);
-    const gap = smooth(-0.15, 0.35, noise(x * 1.7 + 4, z * 1.7) + 0.25);
-    const y = Math.sin(t * Math.PI * 0.62) * (55 + 120 * (0.5 + fbm(x * 4 + 9 + t * 0.5, z * 4 + t * 0.4, 5) * 1.25)) * gap - 4;
-    pos.push(x * rad, y, z * rad);
-    if (i < S && j < R) { const p = i * (R + 1) + j; idx.push(p, p + 1, p + R + 1, p + 1, p + R + 2, p + R + 1); }
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+function fjords() { // cordilheira distante que fecha o horizonte: cristas afiadas, vales, mata no pé e neve no alto
+  const S = 900, R = 34, pos = new Float32Array((S + 1) * (R + 1) * 3), idx = [], crista = (x, z) => { let a = 0.55, s = 0, p = 1; for (let i = 0; i < 6; i++) { let r = 1 - Math.abs(noise(x, z)); r *= r; s += a * r * p; p = clamp(r * 1.7); x = x * 2.07 + 13; z = z * 2.07 + 7; a *= 0.5; } return s; };
+  for (let i = 0; i <= S; i++) { const a = (i % S) / S * Math.PI * 2, x = Math.cos(a), z = Math.sin(a), alto = 0.6 + 0.55 * smooth(-0.35, 0.45, noise(x * 1.7 + 4, z * 1.7)) + 0.3 * smooth(0.1, 0.7, noise(x * 3.1 + 20, z * 3.1 + 6));
+    for (let j = 0; j <= R; j++) { const t = j / R, rad = 1050 + t * 520, k = rad * 0.0048, serra = Math.sin(Math.min(1, t * 1.35) * Math.PI * 0.5) * (t > 0.74 ? 1 - (t - 0.74) * 1.6 : 1); pos.set([x * rad, serra * (30 + 372 * alto * crista(x * k + 9, z * k + 31) ** 1.25) - 6, z * rad], (i * (R + 1) + j) * 3); if (i < S && j < R) { const p = i * (R + 1) + j; idx.push(p, p + R + 1, p + 1, p + 1, p + R + 1, p + R + 2); } } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); { const n = g.attributes.normal, f = S * (R + 1); for (let j = 0; j <= R; j++) { const v = new THREE.Vector3().fromBufferAttribute(n, j).add(new THREE.Vector3().fromBufferAttribute(n, f + j)).normalize(); n.setXYZ(j, v.x, v.y, v.z); n.setXYZ(f + j, v.x, v.y, v.z); } }
   return new THREE.Mesh(g, new THREE.ShaderMaterial({
     uniforms: U, side: THREE.DoubleSide,
-    vertexShader: 'varying vec3 vW,vN;void main(){vW=(modelMatrix*vec4(position,1.)).xyz;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: `varying vec3 vW,vN;uniform vec3 uSunCol;${NOISE}${SKYFN}
-    void main(){vec3 n=normalize(vN);n*=sign(dot(n,vec3(0,1,0))+.0001);vec3 d=normalize(vW-cameraPosition);
-      float k=fb(vW.xz*.021+vW.y*.016);vec3 alb=mix(vec3(.05,.065,.075),vec3(.75,.8,.9),smoothstep(91.,180.,vW.y+k*95.)*smoothstep(.3,.65,n.y+k*.3));
-      vec3 c=alb*(uSunCol*max(dot(n,uSun),0.)*.6+uZen*.7+uHor*.35);
-      gl_FragColor=vec4(mix(c,skyBase(vec3(d.x,0.,d.z)),mix(.88,.42,smoothstep(0.,228.,vW.y))),1.);}`,
+    vertexShader: 'varying vec3 vW,vN,vL;void main(){vL=position;vW=(modelMatrix*vec4(position,1.)).xyz;vN=normal;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader: `varying vec3 vW,vN,vL;uniform vec3 uSunCol;uniform float uTempo,uNight;${NOISE}${SKYFN}
+    float rel(vec3 p){return fb(p.xz*.035+p.y*.02)+.5*fb(p.xz*.11+p.y*.07);}
+    void main(){vec3 n=normalize(vN);n*=sign(n.y+.0001);vec3 d=normalize(vW-cameraPosition);
+      float b=rel(vL),e=6.;n=normalize(n+vec3(b-rel(vL+vec3(e,0,0)),0.,b-rel(vL+vec3(0,0,e)))*1.5);
+      float faixa=.5+.5*sin(vL.y*.22+b*7.);vec3 rocha=mix(vec3(.075,.08,.09),vec3(.17,.16,.155),b*.7)*mix(.82,1.1,faixa);
+      float mata=smoothstep(95.,30.,vL.y+b*46.)*smoothstep(.45,.75,n.y);vec3 alb=mix(rocha,vec3(.03,.055,.035),mata);
+      float neve=smoothstep(105.,185.,vL.y+(b-.7)*70.)*smoothstep(.36,.62,n.y+(b-.7)*.25);alb=mix(alb,vec3(.78,.83,.92),neve);
+      vec3 c=alb*(uSunCol*max(dot(n,uSun),0.)*.95+uZen*.55+uHor*.32);
+      float ne=mix(.80,.30,smoothstep(0.,210.,vW.y));ne=mix(ne,1.,uTempo*.93);
+      gl_FragColor=vec4(mix(c,skyBase(vec3(d.x,0.,d.z)),ne),1.);}`,
   }));
 }
 
@@ -337,7 +336,7 @@ export function gaivotas(sh, X0 = 0, Z0 = 0) { // bando sobre a praia: asas arti
 
 export function buildWorld(scene, cen, quality) {
   const out = { fires: [], runes: [] };
-  const skyM = sky(), seaM = sea(), fio = fjords(); fio.scale.setScalar(1.9); out.terras = ILHAS.map((I) => { const g = terrain(cen, I); g.visible = I === ILHAS[0]; scene.add(g); return g; }); scene.add(skyM, seaM, fio);
+  const skyM = sky(), seaM = sea(), fio = fjords(); out.terras = ILHAS.map((I) => { const g = terrain(cen, I); g.visible = I === ILHAS[0]; scene.add(g); return g; }); scene.add(skyM, seaM, fio);
   out.sky = skyM; out.sea = seaM; out.fiordes = fio; out.floresta = null;
   out.seguir = (p) => { // mar e montanhas do horizonte acompanham quem viaja; ilha longe demais não é desenhada
     seaM.position.set(p.x, 0, p.z); const d = Math.hypot(p.x, p.z), k = Math.max(0, 1 - 230 / (d + 1e-3)); fio.position.set(p.x * k, 0, p.z * k); ILHAS.forEach((I, i) => { out.terras[i].visible = Math.hypot(p.x - I.x, p.z - I.z) < 1080; }); };

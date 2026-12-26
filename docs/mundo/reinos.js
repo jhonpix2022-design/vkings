@@ -12,7 +12,7 @@ const PLANTIO = {
   eldmark: { arv: 300, pedras: 560, dens: 16, betula: 0.92, chao: 260, alto: 17, esc: [0.6, 1.1], seco: true, longe: [18, 52] },
 };
 function plantar(I, grupo, cen, base) {
-  const P = PLANTIO[I.id], T = [], S = [], C = [], M = [], g = new Map(), ch = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4), planos = [I.vila, ...I.planos], v = I.vulcao;
+  const P = PLANTIO[I.id], T = [], S = [], C = [], M = [], g = new Map(), ch = (x, z) => Math.floor(x / 4) * 4096 + Math.floor(z / 4), planos = [I.vila, ...I.planos, I.covil], v = I.vulcao;
   const longe = (x, z, m) => planos.every((q) => Math.hypot(x - q.x, z - q.z) > q.r + m), vago = (x, z, q) => { for (let i = -1; i < 2; i++) for (let j = -1; j < 2; j++) for (const t of g.get(ch(x + i * 4, z + j * 4)) || []) if ((t.x - x) ** 2 + (t.z - z) ** 2 < q) return false; return true; }, guarda = (t) => { const k = ch(t.x, t.z); (g.get(k) || g.set(k, []).get(k)).push(t); };
   for (let i = 0; i < P.arv * 7 && T.length < P.arv; i++) {
     const x = rr(-205, 205), z = rr(-205, 205), X = x + I.x, Z = z + I.z, h = soloAt(X, Z); if (h < 2.5 || h > P.alto || slopeAt(X, Z) > 0.8 || dirtAt(X, Z) > 0.08 || !longe(x, z, 1.5) || !vago(x, z, P.dens)) continue; if (v && Math.hypot(x - v.x, z - v.z) < v.r * 0.75) continue;

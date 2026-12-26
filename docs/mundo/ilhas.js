@@ -1,11 +1,11 @@
 // Os quatro reinos. Hrafnvik fica no centro do mapa (relevo em world.js); os outros três nascem daqui.
 // Coordenadas internas de cada ilha: x para leste, z para o sul, em metros, com o centro da ilha em (0,0).
 export const REINOS = [
-  { id: 'skogar', nome: 'Skógarheim', lema: 'o reino da floresta', x: -960, z: 120, ruido: 31, morro: 9, vila: { x: 104, z: 6, r: 47, f: 66, h: 4.6 }, saida: [1, 0], planos: [{ x: -8, z: -34, r: 13, h: 8 }, { x: -78, z: 62, r: 11, h: 9 }, { x: -62, z: -92, r: 11, h: 11 }],
-    caminhos: [[0, 1], [1, 2], [1, 3]], neve: [38, 48], verde: [0.85, 1.05, 0.72, 34], tom: [1, 1, 1], cor: '#4f7a35' },
-  { id: 'vetrheim', nome: 'Vetrheim', lema: 'o reino do gelo', x: 160, z: -1020, ruido: 77, morro: 13, vila: { x: 0, z: 104, r: 47, f: 66, h: 5.2 }, saida: [0, 1], planos: [{ x: -66, z: 20, r: 12, h: 14 }, { x: 70, z: 34, r: 12, h: 13 }],
+  { id: 'skogar', nome: 'Skógarheim', lema: 'o reino da floresta', x: -960, z: 120, ruido: 31, morro: 9, covil: { x: -8, z: 0, r: 14 }, vila: { x: 104, z: 6, r: 47, f: 66, h: 4.6 }, saida: [1, 0], planos: [{ x: -8, z: -34, r: 13, h: 8 }, { x: -78, z: 62, r: 11, h: 9 }, { x: -62, z: -92, r: 11, h: 11 }],
+    caminhos: [[0, 1], [1, 2], [1, 3]], picos: [[36, -122, 44, 58], [-128, -28, 36, 46]], neve: [38, 48], verde: [0.85, 1.05, 0.72, 34], tom: [1, 1, 1], cor: '#4f7a35' },
+  { id: 'vetrheim', nome: 'Vetrheim', lema: 'o reino do gelo', x: 160, z: -1020, ruido: 77, morro: 13, covil: { x: -80, z: 64, r: 14 }, vila: { x: 0, z: 104, r: 47, f: 66, h: 5.2 }, saida: [0, 1], planos: [{ x: -66, z: 20, r: 12, h: 14 }, { x: 70, z: 34, r: 12, h: 13 }],
     caminhos: [[0, 1], [0, 2]], neve: [0.5, 3.2], verde: [1.3, 1.35, 1.4, 1.2], tom: [0.95, 1, 1.08], cor: '#a9c6de', picos: [[-40, -88, 58, 82], [58, -96, 44, 60], [108, -34, 30, 30]] },
-  { id: 'eldmark', nome: 'Eldmark', lema: 'o reino do fogo', x: 980, z: 180, ruido: 143, morro: 8, vila: { x: -104, z: 14, r: 47, f: 66, h: 4.8 }, saida: [-1, 0], planos: [{ x: -34, z: 78, r: 12, h: 9 }, { x: -28, z: -84, r: 12, h: 10 }],
+  { id: 'eldmark', nome: 'Eldmark', lema: 'o reino do fogo', x: 980, z: 180, ruido: 143, morro: 8, covil: { x: -8, z: 112, r: 14 }, vila: { x: -104, z: 14, r: 47, f: 66, h: 4.8 }, saida: [-1, 0], planos: [{ x: -34, z: 78, r: 12, h: 9 }, { x: -28, z: -84, r: 12, h: 10 }],
     caminhos: [[0, 1], [0, 2]], neve: [300, 310], verde: [1.0, 0.55, 0.28, 13], tom: [0.36, 0.25, 0.22], cor: '#b4552d', vulcao: { x: 46, z: -6, r: 92, h: 74, cratera: 17 } },
 ];
 const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, mist = (a, b, t) => a + (b - a) * t;

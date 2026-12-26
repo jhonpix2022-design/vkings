@@ -4,8 +4,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MODELS, TEXTURES } from './assets.js';
-import { tune, heightAt, collide, clamp, lerp, onda } from './world.js';
+import { tune, heightAt, tronco, collide, clamp, lerp, onda } from './world.js';
 import { perigo, CALMA } from './chars/alerta.js';
+import { golpes, QUEBRA, GUARDA, ESTILO } from './mundo/golpes.js';
+import { mirar } from './mundo/flechas.js';
 
 const bytes = (b) => Uint8Array.from(atob(b), (c) => c.charCodeAt(0)).buffer;
 const loadTex = (u) => new Promise((ok, no) => new THREE.TextureLoader().load(u, (t) => { t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; ok(t); }, undefined, no));
@@ -63,11 +65,6 @@ export function walk(p, dx, dz, rad, free, nada) { // nada: quem sabe nadar entr
 }
 
 const soloMin = (p) => heightAt(p.x, p.z);
-const COMBO = [
-  { n: '1H_Melee_Attack_Slice_Diagonal', hit: 0.38, end: 0.72, sp: 1.55, dmg: 1 },
-  { n: '1H_Melee_Attack_Slice_Horizontal', hit: 0.38, end: 0.72, sp: 1.6, dmg: 1.1 },
-  { n: '1H_Melee_Attack_Chop', hit: 0.42, end: 0.86, sp: 1.35, dmg: 1.9 },
-];
 
 export class Player {
   constructor(m, G) {
@@ -116,8 +113,8 @@ export class Player {
   place(x, z) { if (this.molhado) { this.molhado = false; this.guardar(false); } this.pos.set(x, heightAt(x, z), z); this.v.set(0, 0, 0); this.state = 'move'; this.an.play('Idle'); }
   spend(n) { if (this.st < 4) { this.G.hud.pulse('st'); return false; } this.st = Math.max(0, this.st - n); this.stWait = 0.75; return true; }
   attack(chain) {
-    if (!this.spend(13)) return; this.combo = chain ? (this.combo + 1) % 3 : 0; const c = COMBO[this.combo]; this.state = 'attack'; this.did = false; this.t = 0; this.buf = 0;
-    const A = this.ars, nome = A?.lanca && this.combo !== 2 && this.an.a['1H_Melee_Attack_Stab'] ? '1H_Melee_Attack_Stab' : c.n; this.an.play(nome, { once: true, speed: c.sp * (A?.vel || 1), fade: 0.08, restart: true });
+    const G0 = golpes(this.ars), k = chain ? (this.combo + 1) % 3 : 0; if (!this.spend(G0[k].st || 13)) return; this.combo = k; const c = this.g = G0[k]; this.state = 'attack'; this.did = false; this.t = 0; this.buf = 0;
+    const A = this.ars; this.an.play(this.an.a[c.n] ? c.n : '1H_Melee_Attack_Chop', { once: true, speed: c.sp * (A?.vel || 1), fade: 0.08, restart: true });
     const { G } = this; let best = null, bd = 5; const want = G.input.moving ? G.input.dir : this.yaw; // mira assistida
     for (const e of [...G.enemies, ...(G.fauna?.hostis() || [])]) if (e.alive) { const d = Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z), a = angDiff(want, Math.atan2(e.pos.x - this.pos.x, e.pos.z - this.pos.z)); if (d < 5 && a < 1.15 && d + a * 1.5 < bd) { bd = d + a * 1.5; best = e; } }
     this.aim = best ? Math.atan2(best.pos.x - this.pos.x, best.pos.z - this.pos.z) : want; this.aimD = best ? Math.hypot(best.pos.x - this.pos.x, best.pos.z - this.pos.z) - best.rad : 9;
@@ -163,7 +160,7 @@ export class Player {
     if (this.state === 'move' || this.state === 'block') {
       const block = can && I.block && this.ground && this.st > 1; this.blockT = block ? (this.state === 'block' ? this.blockT + dt : 0) : 0; this.state = block ? 'block' : 'move';
       const sprint = mv && I.sprint && !block && this.st > 0 && !this.tired; if (sprint && this.ground) { this.st -= dt * 9; this.stWait = 0.5; if (this.st <= 1) this.tired = true; } if (this.st > 25) this.tired = false;
-      const sp = (block ? 2.2 : sprint ? 8.6 : 5.3 * (I.mag || 1)) * (1 - wade); G.sprinting = sprint;
+      const sp = (block ? 2.2 : sprint ? 8.6 : 5.3 * (I.mag || 1)) * (1 - wade) * (this.frioT > 0 ? 0.62 : 1); if (this.frioT > 0) this.frioT -= dt; G.sprinting = sprint;
       if (mv) { tx = Math.sin(I.dir) * sp; tz = Math.cos(I.dir) * sp; }
       this.yaw = turn(this.yaw, block ? G.cam.yaw + Math.PI : mv ? I.dir : this.yaw, 1 - Math.exp(-dt * 13));
       if (block) { if (this.an.cur !== this.an.a.Block_Hit || this.an.t > 0.7) this.an.play(this.blockT < 0.2 ? 'Block' : 'Blocking', { fade: 0.1, speed: 1.6 }); }
@@ -177,7 +174,7 @@ export class Player {
         else if (I.take('jump') && (this.ground || this.coyote > 0) && this.spend(8)) { this.v.y = 8.6; this.ground = false; this.coyote = 0; this.an.play('Jump_Start', { once: true, speed: 1.6, fade: 0.06 }); G.audio.whoosh(); }
       }
     } else if (this.state === 'attack') {
-      const c = COMBO[this.combo], a = this.an.t; this.yaw = turn(this.yaw, this.aim, 1 - Math.exp(-dt * 16));
+      const c = this.g, a = this.an.t; this.yaw = turn(this.yaw, this.aim, 1 - Math.exp(-dt * 16));
       if (a < c.hit + 0.06) { const l = this.aimD > 1.5 ? (this.combo === 2 ? 6.5 : 5) : 0.6; tx = Math.sin(this.aim) * l; tz = Math.cos(this.aim) * l; }
       if (!this.did && a >= c.hit) { this.did = true; this.strike(c); }
       if (a > c.hit + 0.08 && I.take('dodge') && this.spend(20)) { this.state = 'dodge'; this.t = 0; this.inv = 0.38; this.aim = this.yaw = mv ? I.dir : this.yaw; this.an.play('Dodge_Forward', { once: true, fade: 0.05, restart: true }); G.audio.whoosh(); }
@@ -209,21 +206,26 @@ export class Player {
     const { G } = this; let n = 0;
     for (const e of G.enemies) if (e.alive) {
       const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz) - e.rad;
-      if (d < 2.35 + (this.ars?.alc || 0) && Math.abs(e.pos.y - this.pos.y) < 2.2 && (d < 0.4 || angDiff(this.yaw, Math.atan2(dx, dz)) < (this.combo === 2 ? 0.8 : 1.15))) { e.hurt(this.dmg * (this.fio > 0 ? 1.15 : 1) * c.dmg * lerp(0.9, 1.1, Math.random()), this.combo === 2); n++; }
+      const area = c.area && d < c.area; if (Math.abs(e.pos.y - this.pos.y) < 2.2 && (area || (d < 2.35 + (this.ars?.alc || 0) + (c.alc || 0) && (d < 0.4 || angDiff(this.yaw, Math.atan2(dx, dz)) < (c.arco || 1.15))))) { const costas = this.ars?.tipo === 'faca' && !e.K.chefe && angDiff(e.yaw, Math.atan2(dx, dz)) < 0.95; if (costas) G.hud.pop(e.pos, 'Pelas costas!', 'parry', e.tall + 0.4); e.hurt(this.dmg * (this.fio > 0 ? 1.15 : 1) * c.dmg * (costas ? 1.9 : 1) * lerp(0.9, 1.1, Math.random()), this.combo === 2, null, QUEBRA[this.ars?.tipo] || 1); n++; }
     }
+    if (c.area) { const x = this.pos.x + Math.sin(this.yaw) * 1.1, z = this.pos.z + Math.cos(this.yaw) * 1.1; G.fx.ring(x, heightAt(x, z), z, c.area, [1.5, 1.05, 0.6]); G.audio.slam(); G.shake(0.35); }
     n += G.vila?.golpe(this, c) || 0; n += G.fauna?.golpe(this, c) || 0; n += G.oceano?.golpe(this, c) || 0; if (n) G.arsenal?.bateu();
     if (n) { G.stop = this.combo === 2 ? 0.1 : 0.055; G.shake(this.combo === 2 ? 0.4 : 0.18); G.audio.hit(this.combo === 2); } else if (this.combo === 2) G.fx.dust(this.pos.x + Math.sin(this.yaw) * 1.6, this.pos.y, this.pos.z + Math.cos(this.yaw) * 1.6, 8);
   }
 }
 
+const K0 = (e) => e.kind === 'jarl';
 const KIND = {
   minion: { hp: 48, dmg: 11, sp: 3.7, sc: 0.84, reach: 1.7, tell: 0.75, src: 'minion' },
   warrior: { hp: 105, dmg: 19, sp: 3.1, sc: 1, reach: 2, tell: 0.7, src: 'warrior' },
   pirata: { hp: 82, dmg: 13, sp: 3.6, sc: 1, reach: 1.9, tell: 0.66, src: 'warrior', vivo: true },
   capitao: { hp: 170, dmg: 19, sp: 3.7, sc: 1.04, reach: 2.05, tell: 0.6, src: 'warrior', vivo: true },
-  jarl: { hp: 640, dmg: 23, sp: 3.9, sc: 1.75, reach: 3.3, tell: 0.62, src: 'warrior' },
+  jarl: { hp: 640, dmg: 23, sp: 3.9, sc: 1.75, reach: 3.3, tell: 0.62, src: 'warrior', chefe: true },
+  troll: { hp: 640, dmg: 25, sp: 3.5, sc: 1.7, reach: 3.3, tell: 0.78, src: 'warrior', vivo: true, chefe: true, magia: 'pedra' },
+  gelo: { hp: 720, dmg: 22, sp: 3.8, sc: 1.8, reach: 3.4, tell: 0.66, src: 'warrior', vivo: true, chefe: true, magia: 'gelo' },
+  fogo: { hp: 820, dmg: 25, sp: 4, sc: 1.8, reach: 3.4, tell: 0.6, src: 'warrior', vivo: true, chefe: true, magia: 'fogo' },
 };
-const EATK = { '1H_Melee_Attack_Chop': 0.42, '1H_Melee_Attack_Slice_Diagonal': 0.38, '1H_Melee_Attack_Slice_Horizontal': 0.38, '1H_Melee_Attack_Jump_Chop': 0.47, '2H_Melee_Attack_Spin': 0.45 };
+const EATK = { '1H_Melee_Attack_Chop': 0.42, '1H_Melee_Attack_Slice_Diagonal': 0.38, '1H_Melee_Attack_Slice_Horizontal': 0.38, '1H_Melee_Attack_Jump_Chop': 0.47, '2H_Melee_Attack_Spin': 0.45, '1H_Melee_Attack_Stab': 0.44, '2H_Melee_Attack_Slice': 0.4 };
 
 export class Draugr {
   constructor(m, G, kind, x, z, camp, buried) {
@@ -232,26 +234,33 @@ export class Draugr {
     this.mats = []; this.own = new Map(); this.copias = new Set(); this.vestir();
     this.eye ||= { emissive: new THREE.Color(), emissiveIntensity: 0, dispose() {} };
     if (kind === 'jarl') { if (!imp) this.mats.forEach((c) => c.color.set('#9fb4c9')); this.eye.emissive.set('#ff3a1a'); }
-    this.an = new Anim(this.o, imp ? imp.clips : m.sClips); if (buried) this.o.visible = false; else { this.an.play('Idle'); this.an.mx.update(Math.random() * 2); this.o.userData.personagem?.recolher(true, true); } G.scene.add(this.o);
+    this.an = new Anim(this.o, imp ? imp.clips : m.sClips); { const f = this.o.userData.personagem?.ficha, chefe = K.chefe; this.est = (K.vivo && !chefe && ESTILO[f?.estilo]) || ESTILO.machado; this.arqueiro = !!this.est.perto && !!this.an.a.G_ArcoPuxa; this.escudo = !chefe && !this.arqueiro && /^escudo/.test(f?.pecas?.mao_e || '') && !!this.an.a.Blocking; this.guarda = GUARDA; } if (buried) this.o.visible = false; else { this.an.play('Idle'); this.an.mx.update(Math.random() * 2); this.o.userData.personagem?.recolher(true, true); } G.scene.add(this.o);
   }
   escolherAlvo(dt) { // quem enfrentar: o jogador ou alguém do bando dele
     const { G, pos } = this; let L = G.alvos || G.bandoVivo; if (!L?.length || this.camp === 'motim') return G.pl; /* no convés só conta quem está a bordo */ if (this.camp === 'mar') { L = G.juntos?.aBordo() || []; if (!L.length) return this.alvo = G.pl; } if (this.alvo && this.alvo !== G.pl && (!this.alvo.alive || this.alvo.state === 'caido')) this.alvoT = 0; if ((this.alvoT = (this.alvoT || 0) - dt) > 0) return this.alvo || G.pl; this.alvoT = 0.8 + Math.random(); let m = G.pl, md = G.pl.dead ? 1e9 : Math.hypot(G.pl.pos.x - pos.x, G.pl.pos.z - pos.z) * 0.8; for (const a of L) if (a.alive && a.state !== 'caido') { const q = Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) + G.enemies.reduce((n, e) => n + (e !== this && e.alive && e.alvo === a ? 1.6 : 0), 0); if (q < md) { md = q; m = a; } } return this.alvo = m;
   }
   rise() { this.state = 'rise'; this.t = 0; this.o.visible = true; this.yaw = Math.atan2(this.G.pl.pos.x - this.pos.x, this.G.pl.pos.z - this.pos.z); this.an.play('Spawn_Ground_Skeletons', { once: true, speed: this.kind === 'jarl' ? 1.1 : 1.6 }); this.G.audio.rise(); }
   aggro() { if (this.state === 'idle') { this.state = 'chase'; this.t = 0; } }
-  stagger(s) { this.state = 'stun'; this.t = 0; this.stunFor = this.kind === 'jarl' ? s * 0.7 : s; this.an.play('Hit_B', { once: true, speed: 0.6, fade: 0.06, restart: true }); }
-  hurt(d, heavy, de) {
+  stagger(s) { this.state = 'stun'; this.t = 0; this.stunFor = this.K.chefe ? s * 0.7 : s; this.an.play('Hit_B', { once: true, speed: 0.6, fade: 0.06, restart: true }); }
+  // escudo erguido: só apara de frente, e quebra com insistência ou arma pesada
+  apara(d, heavy, de, quebra = 1) {
+    if (!this.defende || !this.alive) return false; const { G, pos } = this, p = (de?.pos ? de : G.pl).pos, a = Math.atan2(p.x - pos.x, p.z - pos.z); if (angDiff(this.yaw, a) > 1.15) return false; this.guarda -= d * quebra * (heavy ? 1.35 : 1); G.fx.spark(pos.x + Math.sin(a) * 0.6, pos.y + 1.25, pos.z + Math.cos(a) * 0.6, 14); G.audio.clang(false);
+    if (this.guarda <= 0) { this.guarda = GUARDA; this.semGuarda = 5; this.defende = false; this.stagger(1.7); G.hud.pop(pos, 'Guarda quebrada!', 'parry', this.tall); G.shake(0.3); return true; }
+    G.hud.pop(pos, 'Defendeu', '', this.tall); this.hp = Math.max(1, this.hp - d * 0.08); this.an.play('Block_Hit', { once: true, speed: 1.9, fade: 0.05, restart: true }); this.aparou = 0.35; const k = heavy ? 4 : 2; this.kv.set(-Math.sin(a) * k, 0, -Math.cos(a) * k); return true;
+  }
+  hurt(d, heavy, de, quebra) {
+    if (this.apara(d, heavy, de, quebra)) return;
     const { G } = this; if (this.state === 'buried' || (this.state === 'rise' && this.t < 0.5)) return; const p = (de?.pos ? de : G.pl).pos, a = Math.atan2(this.pos.x - p.x, this.pos.z - p.z); if (this.state === 'stun') d *= 1.4;
     this.hp -= d; this.flash = 1; G.hud.pop(this.pos, Math.round(d), heavy ? 'big' : '', this.tall); if (this.K.vivo) { G.fx.blood(this.pos.x, this.pos.y + 1.25, this.pos.z); G.audio.hurt(); } else G.fx.bone(this.pos.x, this.pos.y + this.tall * 0.55, this.pos.z, a, heavy ? 16 : 9);
     const kb = (heavy ? 7 : 3.5) / this.K.sc ** 2; this.kv.set(Math.sin(a) * kb, 0, Math.cos(a) * kb);
     if (this.hp <= 0) return this.die();
     if (this.state === 'idle') G.enemies.forEach((e) => { if (e.camp === this.camp) e.aggro(); });
-    if (this.kind === 'jarl') { if (!this.half && this.hp < this.max * 0.5) { this.half = true; this.state = 'roar'; this.t = 0; this.an.play('Taunt_Longer', { once: true, speed: 1.3 }); G.jarlRage(this); } }
+    if (this.K.chefe) { if (!this.half && this.hp < this.max * 0.5) { this.half = true; this.state = 'roar'; this.t = 0; this.an.play('Taunt_Longer', { once: true, speed: 1.3 }); if (K0(this)) G.jarlRage(this); else G.chefes.furia(this); } }
     else if ((this.state !== 'attack' || heavy || this.kind === 'minion') && (!de?.pos || Math.random() < 0.35)) { this.state = 'stun'; this.t = 0; this.stunFor = heavy ? 0.7 : 0.38; this.an.play('Hit_A', { once: true, speed: heavy ? 1 : 1.6, fade: 0.05, restart: true }); }
   }
   // materiais próprios, para piscar ao ser atingido; acompanham texturas, reflexos e malhas que chegam depois
   vestir() {
-    this.o.traverse((o) => { if (!o.isMesh || this.copias.has(o.material)) return; const s = o.material; let c = this.own.get(s); if (!c) { c = s.clone(); c.onBeforeCompile = s.onBeforeCompile; c.customProgramCacheKey = s.customProgramCacheKey; this.own.set(s, c); this.copias.add(c); if (o.name !== 'eyes') this.mats.push(c); else this.eye = c; } o.material = c; });
+    this.o.traverse((o) => { if (!o.isMesh || this.copias.has(o.material)) return; const s = o.material; let c = this.own.get(s); if (!c) { c = s.clone(); c.onBeforeCompile = s.onBeforeCompile; c.customProgramCacheKey = s.customProgramCacheKey; if (this.kind === 'fogo' && /pele/i.test(c.name)) c.color.set('#6e1f10'); this.own.set(s, c); this.copias.add(c); if (o.name !== 'eyes') this.mats.push(c); else this.eye = c; } o.material = c; });
     for (const [s, c] of this.own) { let mudou = false; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'envMap']) if (c[k] !== s[k]) { c[k] = s[k]; mudou = true; } if (mudou) { c.roughness = s.roughness; c.metalness = s.metalness; c.needsUpdate = true; } }
   }
   die() { this.hp = 0; this.alive = false; this.state = 'dead'; this.t = 0; this.an.play('Death_C_Skeletons', { once: true, speed: 1.2, fade: 0.08 }); this.eye.emissiveIntensity = 0; if (this.gid) this.G.juntos?.morreu(this.gid); this.G.onKill(this); }
@@ -261,9 +270,10 @@ export class Draugr {
     if (this.flash > 0) { this.flash = Math.max(0, this.flash - dt * 7); this.mats.forEach((m) => m.emissive.setRGB(this.flash * 0.13, this.flash * 0.06, this.flash * 0.03)); }
     if (this.state === 'buried') { if (d < (this.camp === 'boss' ? 0 : 13) && !pl.dead && G.mode === 'play') this.rise(); return; }
     this.o.visible = this.dist < 120; if (this.dist > 70 && this.state === 'idle') return;
+    if (this.semGuarda > 0) this.semGuarda -= dt; if (this.aparou > 0) this.aparou -= dt; this.defende = false; if (this.guarda < GUARDA) this.guarda = Math.min(GUARDA, this.guarda + dt * 7);
     let vx = 0, vz = 0, face = null; const safe = (pl === G.pl && pl.dead) || G.mode !== 'play';
-    if (this.state === 'dead') { if (this.t > 2.8 && G.mortos?.receber(this)) { this.gone = true; return; } if (this.t > 5) pos.y -= dt * 0.4; if (this.t > 8) { G.scene.remove(this.o); this.o.userData.personagem?.descartar(); this.gone = true; this.mats.forEach((m) => m.dispose()); this.eye.dispose(); } }
-    else if (this.state === 'rise') { if (this.t > (this.kind === 'jarl' ? 3.1 : 2.1)) { this.state = 'chase'; this.t = 0; } }
+    if (this.state === 'dead') { if (this.t > 2.8 && !K.chefe && G.mortos?.receber(this)) { this.gone = true; return; } if (this.t > 5) pos.y -= dt * 0.4; if (this.t > 8) { G.scene.remove(this.o); this.o.userData.personagem?.descartar(); this.gone = true; this.mats.forEach((m) => m.dispose()); this.eye.dispose(); } }
+    else if (this.state === 'rise') { if (this.t > (K.chefe ? 3.1 : 2.1)) { this.state = 'chase'; this.t = 0; } }
     else if (this.state === 'idle') { this.an.play('Idle'); if (d < 14 && !safe) G.enemies.forEach((e) => { if (e === this || (e.camp === this.camp && e.alive)) e.aggro(); }); }
     else if (this.state === 'stun') { if (this.t > this.stunFor) { this.state = 'chase'; this.cd = Math.min(this.cd, 0.5); } }
     else if (this.state === 'roar') { face = to; if (this.t > 2.2) this.state = 'chase'; }
@@ -271,20 +281,30 @@ export class Draugr {
     else if (this.state === 'chase') {
       face = to; const homeD = Math.hypot(pos.x - this.home.x, pos.z - this.home.z), gap = d - this.rad - 0.4, busy = G.enemies.reduce((n, e) => n + (e.state === 'attack' && e !== this), 0);
       if (safe || (homeD > 48 && this.kind !== 'jarl')) { this.state = 'back'; this.t = 0; }
-      else if (gap < K.reach - 0.35 && this.cd <= 0 && (busy < 2 || this.kind === 'jarl')) this.strike();
-      else if (this.kind === 'jarl' && this.cd <= 0 && gap > 4 && gap < 9) this.strike('1H_Melee_Attack_Jump_Chop');
+      else if (gap < K.reach + (this.est.alc || 0) - 0.35 && this.cd <= 0 && (busy < 2 || K.chefe)) this.strike();
+      else if (K.magia && this.cd <= 0 && gap < 17 && (this.magiaT = this.magiaT ?? 0) <= G.time) { this.magiaT = G.time + (this.half ? 6.5 : 10); this.state = 'magia'; this.t = 0; this.did = false; this.an.play('Spellcast_Raise', { once: true, fade: 0.15, speed: 1.15, restart: true }); G.audio.roar(); }
+      else if (K.chefe && this.cd <= 0 && gap > 4 && gap < 9) this.strike('1H_Melee_Attack_Jump_Chop');
+      else if (this.arqueiro && gap > 2.2 && gap < 24) { // mantém distância e atira quando o caminho está livre
+        if (gap < 5.5 && this.cd > 0.2) { face = to + Math.PI; vx = Math.sin(face) * 3.4; vz = Math.cos(face) * 3.4; this.an.play('Running_C', { speed: 0.95 }); }
+        else if (this.cd <= 0) { if (this.livreAte(pl)) { this.state = 'mira'; this.t = 0; this.did = false; this.an.play('G_ArcoPuxa', { once: true, fade: 0.15, restart: true }); } else { const a = to + this.side * 1.1; vx = Math.sin(a) * 2; vz = Math.cos(a) * 2; this.an.play('Walking_D_Skeletons', { speed: 1.5 }); if (this.t > 4) { this.t = 0; this.side *= -1; } } }
+        else this.an.play('Idle');
+      }
       else if (gap > K.reach * 0.75 && (this.cd < 1.2 || gap > 4)) { const s = gap > 3.5 ? K.sp * (this.half ? 1.25 : 1) : K.sp * 0.6, a = to + Math.sin(G.time * 0.7 + i * 2) * 0.25; vx = Math.sin(a) * s; vz = Math.cos(a) * s; this.an.play(s > 2.6 ? 'Running_C' : 'Walking_D_Skeletons', { speed: s > 2.6 ? s / 4.2 / K.sc ** 0.5 : 1.5 }); }
-      else { const a = to + this.side * 1.57; if (gap < 3.4) { vx = Math.sin(a) * 1.1 - Math.sin(to) * 0.5; vz = Math.cos(a) * 1.1 - Math.cos(to) * 0.5; } this.an.play('Walking_D_Skeletons', { speed: 1 }); }
+      else { const a = to + this.side * 1.57; this.defende = this.escudo && !(this.semGuarda > 0) && gap < 4 && this.cd > 0.18; const f = this.defende ? 0.45 : 1; if (gap < 3.4) { vx = (Math.sin(a) * 1.1 - Math.sin(to) * 0.5) * f; vz = (Math.cos(a) * 1.1 - Math.cos(to) * 0.5) * f; } if (!this.defende) this.an.play('Walking_D_Skeletons', { speed: 1 }); else if (!(this.aparou > 0)) this.an.play('Blocking', { fade: 0.15 }); }
+    } else if (this.state === 'mira') {
+      face = to; if (!this.did && this.t > 1.05) { this.did = true; this.an.play('G_ArcoSolta', { once: true, fade: 0.04, restart: true }); this.soltarFlecha(pl); } if (this.t > 1.55) { this.state = 'chase'; this.t = 0; this.cd = 1.5 + Math.random() * 1.5; }
+    } else if (this.state === 'magia') {
+      face = to; this.eye.emissiveIntensity = 5 + this.t * 12; if (!this.did && this.t > 0.7) { this.did = true; G.chefes.magia(this); } if (this.t > 1.75) { this.state = 'chase'; this.cd = 0.7; this.eye.emissiveIntensity = 5; }
     } else if (this.state === 'attack') {
       const a = this.an.t, hit = EATK[this.atk], tell = this.t < this.wind; // recuo telegrafado e depois o golpe
       this.an.cur.timeScale = tell ? 0.42 * this.spd : this.spd; this.eye.emissiveIntensity = tell ? 5 + this.t / this.wind * 16 : 5;
       if (tell) face = to; else if (a < hit) { const s = this.jump ? clamp(this.jump * 2.2, 3, 13) : 3.2; if (d > 1.1 + this.rad) { vx = Math.sin(this.yaw) * s; vz = Math.cos(this.yaw) * s; } }
       if (!this.did && a >= hit) {
-        this.did = true; const slam = this.jump || this.atk.includes('Spin'), R = slam ? 3.9 : K.reach + 0.5, ok = d - this.rad - 0.4 < R && Math.abs(pl.pos.y - pos.y) < (slam ? 0.9 : 1.8) && (slam || angDiff(this.yaw, to) < 0.95);
+        this.did = true; const slam = this.jump || this.atk.includes('Spin'), R = slam ? 3.9 : K.reach + (this.est.alc || 0) + 0.5, ok = d - this.rad - 0.4 < R && Math.abs(pl.pos.y - pos.y) < (slam ? 0.9 : 1.8) && (slam || angDiff(this.yaw, to) < (this.atk.includes('Stab') ? 0.6 : 0.95));
         if (slam) { G.fx.ring(pos.x, pos.y, pos.z, R); G.shake(0.6); G.audio.slam(); } else G.audio.swing(this.kind !== 'minion');
-        if (ok) pl.hurt(K.dmg * (slam ? 1.25 : 1), this, slam || this.kind === 'jarl'); if (slam) for (const a of G.alvos || G.bandoVivo || []) if (a !== pl && Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) < R) a.hurt(K.dmg, this, true);
+        if (ok) pl.hurt(K.dmg * (slam ? 1.25 : 1), this, slam || K.chefe); if (slam) for (const a of G.alvos || G.bandoVivo || []) if (a !== pl && Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) < R) a.hurt(K.dmg, this, true);
       }
-      if (this.state === 'attack' && a > 0.93) { this.state = 'chase'; this.cd = this.kind === 'jarl' ? (this.half ? 0.55 : 1.1) + Math.random() * 0.6 : 1.5 + Math.random() * 1.4; this.side *= -1; this.eye.emissiveIntensity = 5; }
+      if (this.state === 'attack' && a > 0.93) { this.state = 'chase'; this.cd = K.chefe ? (this.half ? 0.55 : 1.1) + Math.random() * 0.6 : 1.5 + Math.random() * 1.4; this.side *= -1; this.eye.emissiveIntensity = 5; }
     }
     if (this.alive) {
       for (const e of G.enemies) if (e !== this && e.alive && e.state !== 'buried') { const ex = pos.x - e.pos.x, ez = pos.z - e.pos.z, q = Math.hypot(ex, ez), m = this.rad + e.rad + 0.35; if (q < m && q > 0.01) { vx += ex / q * (m - q) * 7; vz += ez / q * (m - q) * 7; } }
@@ -294,9 +314,13 @@ export class Draugr {
     }
     this.o.rotation.y = this.yaw; const pp = this.o.userData.personagem; if (this.alive) pp?.recolher(this.state === 'idle'); const ch = pp && this.dist < 26 ? pp.chao : null; ch?.antes(); this.an.mx.update(dt); ch?.depois(dt, pos, this.yaw, !this.alive ? 'chao' : this.state !== 'rise' && !this.jump ? 'pe' : null);
   }
+  livreAte(pl) { const { pos } = this, d = Math.hypot(pl.pos.x - pos.x, pl.pos.z - pos.z); for (let s = 1.5; s < d - 1; s += 1.2) { const k = s / d, x = lerp(pos.x, pl.pos.x, k), z = lerp(pos.z, pl.pos.z, k), y = lerp(pos.y, pl.pos.y, k) + 1.45; if (y < heightAt(x, z) + 0.15 || tronco(x, y, z)) return false; } return true; }
+  soltarFlecha(pl) { // na direção de quem corre, com erro que cresce com a distância
+    const { G, pos } = this, v = 27, d = Math.hypot(pl.pos.x - pos.x, pl.pos.z - pos.z), t = d / v, e = 0.12 + d * 0.022, V = pl.v || { x: 0, z: 0 }, de = { x: pos.x + Math.sin(this.yaw) * 0.6, y: pos.y + 1.5, z: pos.z + Math.cos(this.yaw) * 0.6 }, r = () => (Math.random() - 0.5) * 2 * e, meu = pl === G.pl; G.audio.corda(); G.flechas.atirar(de, mirar(de, { x: pl.pos.x + V.x * t * 0.7 + r(), y: pl.pos.y + 1.15 + r() * 0.5, z: pl.pos.z + V.z * t * 0.7 + r() }, v), { dono: meu ? 'pirata' : 'cena', dano: this.K.dmg * 0.95 }); if (!meu && Math.random() < 0.55) setTimeout(() => { if (this.alive && pl.alive) pl.hurt(this.K.dmg * 0.8, this, false); }, t * 1000);
+  }
   strike(force) {
-    const L = this.kind === 'jarl' ? ['1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop', ...(this.half ? ['2H_Melee_Attack_Spin'] : [])] : ['1H_Melee_Attack_Chop', '1H_Melee_Attack_Slice_Diagonal'];
-    this.atk = force || L[Math.floor(Math.random() * L.length)]; this.jump = force ? this.dist : 0; this.state = 'attack'; this.t = 0; this.did = false; this.wind = this.K.tell * (this.half ? 0.8 : 1); this.spd = this.kind === 'jarl' ? 1.05 : 1.2;
+    const L = this.K.chefe ? ['1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop', ...(this.half ? ['2H_Melee_Attack_Spin'] : [])] : this.kind === 'minion' || this.kind === 'warrior' ? ESTILO.machado.L : this.est.L.filter((n) => this.an.a[n]);
+    this.atk = force || L[Math.floor(Math.random() * L.length)]; this.jump = force ? this.dist : 0; this.state = 'attack'; this.t = 0; this.did = false; this.wind = this.K.tell * (this.est.tell || 1) * (this.half ? 0.8 : 1); this.spd = this.K.chefe ? 1.05 : 1.2;
     this.an.play(this.atk, { once: true, fade: 0.12, restart: true });
   }
 }
