@@ -83,7 +83,7 @@ export class Mortos {
 
   // ---------- a família ----------
   parente(v) { // cada corpo deste reino ganha alguém que sente falta
-    if (!v?.r || !v.npcs?.length) return; for (const c of this.s.l) if (c.r === v.r.id && !c.meu && !c.an && !c.fam) { const usados = new Set(this.s.l.map((x) => x.fam)), l = v.npcs.filter((n) => !n.oculto && !n.rei && !n.guarda && !n.conselheiro && !n.cacador && !n.livre && !n.salao && !/ambulante|trapaca/.test(n.serv || '') && n.id !== c.id && !usados.has(CHAVE(n))); const n = l.reduce((a, b) => (!a || sorte(c.k + CHAVE(b)) > sorte(c.k + CHAVE(a)) ? b : a), null); if (!n) return; c.fam = CHAVE(n); c.famId = n.id; c.famNome = n.nome; c.famSx = n.sx; }
+    if (!v?.r || !v.npcs?.length) return; for (const c of this.s.l) if (c.r === v.r.id && !c.meu && !c.an && !c.fam) { const usados = new Set(this.s.l.map((x) => x.fam)), l = v.npcs.filter((n) => !n.oculto && !n.rei && !n.guarda && !n.conselheiro && !n.cacador && !n.livre && !n.eco && !n.salao && !/ambulante|trapaca/.test(n.serv || '') && n.id !== c.id && !usados.has(CHAVE(n))); const n = l.reduce((a, b) => (!a || sorte(c.k + CHAVE(b)) > sorte(c.k + CHAVE(a)) ? b : a), null); if (!n) return; c.fam = CHAVE(n); c.famId = n.id; c.famNome = n.nome; c.famSx = n.sx; }
   }
   opcoes(n, v) {
     const k = CHAVE(n), L = [], c = this.s.l.find((x) => x.fam === k && !x.avisado && !x.enterrando), t = this.s.t.find((x) => x.fam === k && x.quem === 'eu' && !x.contado); if (t) L.push({ t: `Contar que enterrei ${t.nome}`, f: () => this.contarCova(n, v, t) }); if (c) L.push(c.visto ? { t: `Contar onde está ${c.nome}`, f: () => this.contar(n, v, c) } : { t: 'O que te preocupa?', f: () => this.procura(n, v, c, 'Você parece longe daqui. O que foi?') }); return L;

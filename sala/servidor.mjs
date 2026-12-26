@@ -59,7 +59,7 @@ async function arquivo(q, r, url) {
 }
 
 // ---------- a sala: quem está jogando ----------
-const CAMPOS = new Set(['v', 'n', 'e', 'p', 'a', 'h', 'r', 'g', 'b', 'l', 'c', 'q', 'k', 'w', 'z', 'o', 't', 'm', 's', 'y']), jogadores = new Map(), mundos = new Map(), PERTO = 220;
+const CAMPOS = new Set(['v', 'n', 'e', 'p', 'a', 'h', 'r', 'g', 'b', 'l', 'c', 'q', 'k', 'w', 'z', 'o', 't', 'm', 's', 'y', 'j', 'u']), jogadores = new Map(), mundos = new Map(), PERTO = 220;
 const lugar = (s) => (Array.isArray(s.p) && Number.isFinite(s.p[0]) && Number.isFinite(s.p[2]) ? s.p : null), junta = (a, b) => { for (const k in b) a[k] = b[k]; return a; };
 // ---------- corpos e covas: a mesma lista para todos do mundo (fica na memória; se o servidor reinicia, quem está jogando conta de novo) ----------
 const terras = new Map(), CORPOS = 40, COVAS = 60, APODRECE = 5400, numero = (v, a, b) => (typeof v === 'number' && Number.isFinite(v) ? Math.max(a, Math.min(b, v)) : 0), texto = (v, n) => (typeof v === 'string' ? v.replace(/[\p{C}]/gu, '').trim().slice(0, n) : '');
@@ -85,7 +85,7 @@ function chegou(ws, q, u) {
   ws.on('pong', () => { j.vivo = true; }); ws.on('error', () => ws.terminate());
   ws.on('message', (d, bin) => {
     const t = Date.now(); j.cota = Math.min(40, j.cota + (t - j.t) * 0.022); j.t = t; if (--j.cota < 0) { if (j.cota < -200) ws.terminate(); return; } if (bin) return; let m; try { m = JSON.parse(d.toString()); } catch { return; } if (!m || typeof m !== 'object' || Array.isArray(m)) return;
-    if (Array.isArray(m.mt) || Array.isArray(m.cj)) return dosMortos(j, M, m); const p = {}, novo = { ...j.s }; for (const k of Object.keys(m)) if (CAMPOS.has(k)) { p[k] = m[k]; if (m[k] === null) delete novo[k]; else novo[k] = m[k]; } if (JSON.stringify(novo).length > 4096) return ws.send('{"x":"grande"}'); const era = j.s.v === 1; j.s = novo; if (novo.v !== 1) return;
+    if (Array.isArray(m.mt) || Array.isArray(m.cj)) return dosMortos(j, M, m); const p = {}, novo = { ...j.s }; for (const k of Object.keys(m)) if (CAMPOS.has(k)) { p[k] = m[k]; if (m[k] === null) delete novo[k]; else novo[k] = m[k]; } if (JSON.stringify(novo).length > 6144) return ws.send('{"x":"grande"}'); const era = j.s.v === 1; j.s = novo; if (novo.v !== 1) return;
     for (const o of M.values()) if (o !== j) { const f = o.falta.get(j.id); if (f) junta(f, p); else o.falta.set(j.id, era ? { ...p } : { ...novo }); }
   });
   ws.on('close', () => { jogadores.delete(j.id); M.delete(j.id); if (!M.size) mundos.delete(mundo); for (const o of M.values()) { o.falta.delete(j.id); o.saiu.push(j.id); } });
