@@ -4,7 +4,7 @@ import { ILHAS, semear, rnd, clamp, lerp, smooth, soloAt, heightAt, dirtAt, slop
 import { Floresta, samambaia, moita, folha } from '../cenario/plantas.js';
 import * as obras from '../cenario/obras.js'; import * as of from '../cenario/oficios.js';
 import { Obra, tora, mover, rr } from '../cenario/formas.js';
-import { urbanizar, RAIO } from './urbe.js'; import { erguerBurgo } from './burgo.js'; import { naClareira } from './clareiras.js'; import { erguerCampo } from './campo.js'; import { erguerBar } from './bardomar.js';
+import { urbanizar, RAIO } from './urbe.js'; import { erguerBurgo } from './burgo.js'; import { naClareira } from './clareiras.js'; import { erguerCampo } from './campo.js'; import { erguerPortoes } from './portoes.js'; import { erguerBar } from './bardomar.js';
 
 const PLANTIO = {
   skogar: { arv: 3300, pedras: 260, dens: 4.6, betula: 0.3, chao: 2600, alto: 40, esc: [0.85, 1.6], longe: [15, 44] },
@@ -70,5 +70,5 @@ export function erguer(G, cen) { // chamado uma vez, na tela de carregamento
     R.floresta = plantar(I, grupo, cen, W.floresta); R.campo = erguerCampo(R, I, grupo, cen, W); R.gaivotas = gaivotas(0, R.porto.chegada.x, R.porto.chegada.z); grupo.add(R.gaivotas.o);
   }
   G.reinos = reinos; const quadro = W.quadro; W.quadro = (p, f) => { quadro(p, f); for (const R of reinos) { const d = Math.hypot(p.x - R.x, p.z - R.z); R.grupo.visible = d < (R.id === 'hrafnvik' ? 760 : 760); if (R.grupo.visible) { R.cidade?.quadro(p); R.campo?.quadro(p); R.floresta?.quadro(p, f); if (d < 420) R.gaivotas?.quadro(G.time); } } };
-  erguerBar(G, cen); return reinos;
+  erguerBar(G, cen); erguerPortoes(G, cen, reinos); return reinos;
 }

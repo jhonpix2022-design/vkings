@@ -14,7 +14,7 @@ export const RACAS = [
 ];
 const UMA = new Set(['ataca', 'uiva', 'dano', 'morre', 'deita']), SELA = new THREE.Vector3(0, 0.345, 0.11), QUADRIL = 0.83, w0 = new THREE.Vector3();
 
-class Cavalo { // um cavalo na cena: corpo, arreio e passo
+export class Cavalo { // um cavalo na cena: corpo, arreio e passo
   constructor(M, cor, sela) {
     this.M = M; const g = M.modelo; this.o = clonar(g.scene); this.o.rotation.order = 'YXZ'; this.nv = [0, 1, 2].map((i) => this.o.getObjectByName('nivel' + i)); this.ar = [0, 1].map((i) => this.o.getObjectByName('arreio' + i)); const h = g.asset.extras.altura;
     for (const m of [...this.nv, ...this.ar]) { m.material = M.pelo; m.receiveShadow = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, h * 0.45, 0), h * 1.25); m.visible = false; } for (const m of [this.nv[0], this.nv[1], this.ar[0], this.ar[1]]) m.castShadow = true;

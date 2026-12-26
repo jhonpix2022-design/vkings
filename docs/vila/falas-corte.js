@@ -39,6 +39,7 @@ export const FESTA = {
   piratas: { t: 'Festa no reino', s: 'As velas negras foram ao fundo', fala: ['Olhem para o mar! Está limpo!', '{heroi} mandou as velas negras para o fundo.', 'Nossos barcos voltam para casa. Skál!'] },
   jarl: { t: 'O Jarl descansa', s: 'Hrafnvik inteira festeja', fala: ['Cem invernos com medo daquele túmulo.', 'Hoje as crianças dormem no escuro e ninguém chora.', 'A {heroi}, que devolveu os mortos à terra! Skál!'] },
   traidor: { t: 'O trono resistiu', s: 'O reino festeja a queda do traidor', fala: ['Havia uma faca nas minhas costas, e ela sorria.', '{heroi} viu antes de mim.', 'Um rei vale os amigos que tem. Skál!'] },
+  cerco: { t: 'O portão resistiu', s: 'O reino festeja quem o defendeu', fala: ['Eles vieram com fogo e voltaram sem nada!', '{heroi} estava lá quando a trombeta tocou.', 'Aos guardas, aos feridos e a quem não correu. Skál!'] },
   fera: { t: 'Festa no reino', s: 'A caçada foi grande', fala: ['Sintam o cheiro! Hoje tem carne para todos!', '{heroi} encarou o que uiva lá fora.', 'Comam até a mesa quebrar. Skál!'] },
   navio: { t: 'Navio novo na água', s: 'O reino festeja o lançamento', fala: ['Mais uma quilha beija o mar!', 'Que ela volte sempre mais pesada do que saiu.', 'Ao mestre do estaleiro e a {heroi}! Skál!'] },
   mortos: { t: 'Festa no reino', s: 'Menos mortos nas estradas', fala: ['As estradas respiram de novo.', '{heroi} deitou os que não queriam deitar.', 'Bebam pelos que descansam. Skál!'] },
