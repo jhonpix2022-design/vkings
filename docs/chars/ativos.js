@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { endireitar } from './fusao.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const pesoTex = (t) => { const m = t.mipmaps; if (m?.length && m[0]?.data) return m.reduce((a, x) => a + x.data.byteLength, 0); const i = t.image; return i?.width ? i.width * i.height * 4 * 1.33 : 0; };
@@ -25,7 +26,7 @@ export class Ativos {
     this.fila.sort((a, b) => b.prioridade - a.prioridade);
     while (this.ativos < this.paralelo && this.fila.length) {
       const e = this.fila.shift(); this.ativos++;
-      this.sonda.then(() => /\.glb$/i.test(e.url) ? this.bruto(e.url).then((b) => b ? this.gltf.parseAsync(b, '') : this.gltf.loadAsync(this.end(e.url))).then(abrirUV) : this.textura(e.url)).then((r) => { e.valor = r; e.bytes = this.pesar(r); this.bytes += e.bytes; e.visto = ++this.relogio; e.ok(r); this.limpar(); }, (err) => { this.cache.delete(e.url); console.warn('Falha ao carregar', e.url, err?.message || err); e.no(err); }).finally(() => { this.ativos--; this.girar(); });
+      this.sonda.then(() => /\.glb$/i.test(e.url) ? this.bruto(e.url).then((b) => b ? this.gltf.parseAsync(b, '') : this.gltf.loadAsync(this.end(e.url))).then(abrirUV).then(endireitar) : this.textura(e.url)).then((r) => { e.valor = r; e.bytes = this.pesar(r); this.bytes += e.bytes; e.visto = ++this.relogio; e.ok(r); this.limpar(); }, (err) => { this.cache.delete(e.url); console.warn('Falha ao carregar', e.url, err?.message || err); e.no(err); }).finally(() => { this.ativos--; this.girar(); });
     }
   }
   // versão empacotada (tools/empacotar.mjs): vários arquivos num só; cada pacote é baixado uma vez e fatiado

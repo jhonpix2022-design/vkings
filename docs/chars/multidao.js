@@ -3,33 +3,36 @@ import * as THREE from 'three';
 import { VIDA_UMA_VEZ } from './gestos.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
+import { Uniao, LoteUnido, folga } from './fusao.js';
 export const QUADROS = ['parado', 'caminhada', 'corrida', 'ataque1', 'defesa', 'morte'];
 // gestos que, de longe, usam um parecido já gravado
 const LONGE = { sentado_fala: 'sentado', sentado_bebe: 'sentado', conversa2: 'conversa1', conta: 'conversa1', caminhada2: 'caminhada', caminhada3: 'caminhada', carrega: 'caminhada', cintura: 'ouve', aquece: 'ouve', balcao: 'ouve', mexe: 'ouve', palma: 'brinda' };
-const UNICA = new Set(['morte', 'ataque1', ...VIDA_UMA_VEZ, 'interacao']);
+LoteUnido.LONGE = LONGE; const UNICA = new Set(['morte', 'ataque1', ...VIDA_UMA_VEZ, 'interacao']);
 const GLSL = `attribute vec4 aAnim;attribute vec4 aOsso;attribute vec4 aPeso;uniform highp sampler2D uOssos;uniform float uTempo;
 mat4 ossoEm(float o,float q){int x=int(o+.5)*3,y=int(q+.5);return transpose(mat4(texelFetch(uOssos,ivec2(x,y),0),texelFetch(uOssos,ivec2(x+1,y),0),texelFetch(uOssos,ivec2(x+2,y),0),vec4(0,0,0,1)));}
 mat4 peleEm(float q){return ossoEm(aOsso.x,q)*aPeso.x+ossoEm(aOsso.y,q)*aPeso.y+ossoEm(aOsso.z,q)*aPeso.z+ossoEm(aOsso.w,q)*aPeso.w;}
 mat4 pele(){float n=abs(aAnim.y),t=max(0.,(uTempo-aAnim.z)*aAnim.w*30.),f=aAnim.y<0.?min(t,n-1.):mod(t,n-1.),a=floor(f);return peleEm(aAnim.x+a)*(1.-(f-a))+peleEm(aAnim.x+min(a+1.,n-1.))*(f-a);}`;
 const tempo = { value: 0 };
 
+const DANCAS = new Map(); // corpo e estilo → animação já calculada
 export class Lote { // todas as cópias distantes de um mesmo personagem
   constructor(cena, malhas, clipes, textura, max) { this.cena = cena; this.malhas = malhas; this.clipes = clipes; this.textura = textura; this.max = max; this.n = 0; this.m = new THREE.Matrix4(); }
-  static async criar(sis, cena, id, max = 600, nivel = 3, quadros = QUADROS, livre = false) { // livre: escudo nas costas
-    const p = await sis.criar(id, { nivel }); if (!p) return null; await Promise.all([...p.pecas.values()].map((x) => x.modelo.pedir(nivel, 4))); p.lod(nivel); if (livre) p.recolher(true, true); await p.preparar(...quadros); await sis.mat.prontas(); p.raiz.updateMatrixWorld(true);
+  static async criar(sis, cena, id, max = 600, nivel = 3, quadros = QUADROS, livre = false, uniao = null) { // livre: escudo nas costas; uniao: cidade em que este lote é desenhado junto com os outros
+    const p = await sis.criar(id, { nivel }); if (!p) return null; p.semFusao = true; p.mostrar(); await Promise.all([...p.pecas.values()].map((x) => x.modelo.pedir(nivel, 4))); p.lod(nivel); if (livre) p.recolher(true, true); await p.preparar(...quadros); await sis.mat.prontas(); p.raiz.updateMatrixWorld(true); await folga();
     const vis = p.malhas.filter((m) => m.visible && !['bainha', 'alca'].includes(m.userData.slot)), ossos = p.rig.nos, ix = new Map(ossos.map((o, i) => [o, i])), rep = ossos.map((o) => o.matrixWorld.clone().invert()), grupos = new Map(), v = new THREE.Vector3();
     for (const o of vis) { // junta todas as peças no espaço do personagem em repouso
-      const g = new THREE.BufferGeometry(), a = o.geometry.attributes, n = a.position.count, P = new Float32Array(n * 3), NR = new Float32Array(n * 3), UV = new Float32Array(n * 2), C = new Float32Array(n * 3).fill(1), B = new Float32Array(n * 4), W = new Float32Array(n * 4), sk = o.isSkinnedMesh && o.skeleton;
+      const a = o.geometry.attributes, n = a.position.count, P = new Float32Array(n * 3), NR = new Float32Array(n * 3), UV = new Float32Array(n * 2), C = new Float32Array(n * 3).fill(1), B = new Float32Array(n * 4), W = new Float32Array(n * 4), sk = o.isSkinnedMesh && o.skeleton;
       const M = new THREE.Matrix4(); let ref = null; if (sk) M.multiplyMatrices(sk.bones[0].matrixWorld, sk.boneInverses[0]); else { M.copy(o.matrixWorld); ref = o.parent; while (!ix.has(ref)) ref = ref.parent; } const N3 = new THREE.Matrix3().getNormalMatrix(M);
       for (let i = 0; i < n; i++) { v.fromBufferAttribute(a.position, i).applyMatrix4(M).toArray(P, i * 3); if (a.normal) v.fromBufferAttribute(a.normal, i).applyMatrix3(N3).normalize().toArray(NR, i * 3); if (a.uv) { UV[i * 2] = a.uv.getX(i); UV[i * 2 + 1] = a.uv.getY(i); } if (a.color) { C[i * 3] = a.color.getX(i); C[i * 3 + 1] = a.color.getY(i); C[i * 3 + 2] = a.color.getZ(i); } if (sk) for (let k = 0; k < 4; k++) { B[i * 4 + k] = ix.get(sk.bones[a.skinIndex.getComponent(i, k)]) ?? 0; W[i * 4 + k] = a.skinWeight.getComponent(i, k); } else { B[i * 4] = ix.get(ref); W[i * 4] = 1; } }
-      g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(NR, 3)); g.setAttribute('uv', new THREE.BufferAttribute(UV, 2)); g.setAttribute('color', new THREE.BufferAttribute(C, 3)); g.setAttribute('aOsso', new THREE.BufferAttribute(B, 4)); g.setAttribute('aPeso', new THREE.BufferAttribute(W, 4)); g.setIndex(o.geometry.index ? [...o.geometry.index.array] : [...Array(n).keys()]);
-      const mt = Array.isArray(o.material) ? o.material[0] : o.material; (grupos.get(mt) || grupos.set(mt, []).get(mt)).push(g);
+      const g = { P, N: NR, U: UV, C, B, W, I: o.geometry.index ? o.geometry.index.array : Uint32Array.from({ length: n }, (_, i) => i), vc: !!a.color };
+      const mt = Array.isArray(o.material) ? o.material[0] : o.material; (grupos.get(mt) || grupos.set(mt, []).get(mt)).push(g); await folga();
     }
-    const clipes = {}, linhas = []; let q = 0; const w = ossos.length * 3, mm = new THREE.Matrix4();
-    for (const c of quadros) { const ac = p.acoes.get(p.estilo + '/' + c); if (!ac) continue; const d = ac.getClip().duration, n = Math.max(2, Math.round(d * 30) + 1); clipes[c] = { ini: q, n, dur: d }; p.mx.stopAllAction(); ac.reset().setLoop(THREE.LoopOnce).setEffectiveWeight(1).play(); ac.clampWhenFinished = true; ac.timeScale = 1; for (let i = 0; i < n; i++) { p.mx.setTime(Math.min(i / 30, d - 1e-4)); p.raiz.updateMatrixWorld(true); const L = new Float32Array(w * 4); ossos.forEach((o, k) => { const e = mm.multiplyMatrices(o.matrixWorld, rep[k]).elements; for (let r = 0; r < 3; r++) for (let s = 0; s < 4; s++) L[(k * 3 + r) * 4 + s] = e[s * 4 + r]; }); linhas.push(L); q++; } }
-    const D = new Float32Array(w * 4 * q); linhas.forEach((l, i) => D.set(l, i * w * 4)); const tex = new THREE.DataTexture(D, w, q, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
+    const w = ossos.length * 3, corpo = p.ficha.pecas?.corpo, chv = corpo && [corpo, p.estilo, nivel, livre, ossos.length, ...quadros].join(); let feito = DANCAS.get(chv); // quem tem o mesmo corpo dança igual: calcula uma vez e só ajusta à altura
+    if (!feito) { const clipes = {}, linhas = [], mm = new THREE.Matrix4(); let q = 0; for (const c of quadros) { const ac = p.acoes.get(p.estilo + '/' + c); if (!ac) continue; const d = ac.getClip().duration, n = Math.max(2, Math.round(d * 30) + 1); clipes[c] = { ini: q, n, dur: d }; p.mx.stopAllAction(); ac.reset().setLoop(THREE.LoopOnce).setEffectiveWeight(1).play(); ac.clampWhenFinished = true; ac.timeScale = 1; for (let i = 0; i < n; i++) { p.mx.setTime(Math.min(i / 30, d - 1e-4)); p.raiz.updateMatrixWorld(true); const L = new Float32Array(w * 4); ossos.forEach((o, k) => { const e = mm.multiplyMatrices(o.matrixWorld, rep[k]).elements; for (let r = 0; r < 3; r++) for (let s = 0; s < 4; s++) L[(k * 3 + r) * 4 + s] = e[s * 4 + r]; }); linhas.push(L); q++; if (!(i & 3)) await folga(); } }
+      const D = new Float32Array(w * 4 * q); linhas.forEach((l, i) => D.set(l, i * w * 4)); feito = { D, clipes, q, e: p.escala }; if (chv) DANCAS.set(chv, feito); }
+    const { q } = feito, clipes = Object.fromEntries(Object.entries(feito.clipes).map(([k, x]) => [k, { ...x }])), D = feito.D.slice(), fe = p.escala / feito.e; if (Math.abs(fe - 1) > 1e-5) for (let i = 3; i < D.length; i += 4) D[i] *= fe; if (uniao) { const l = await uniao.lote(grupos, clipes, D, w, q, max); if (l) { p.descartar(); return l; } } const tex = new THREE.DataTexture(D, w, q, THREE.RGBAFormat, THREE.FloatType); tex.needsUpdate = true;
     const anim = new THREE.InstancedBufferAttribute(new Float32Array(max * 4), 4); anim.setUsage(THREE.DynamicDrawUsage); const matriz = new THREE.InstancedBufferAttribute(new Float32Array(max * 16), 16); matriz.setUsage(THREE.DynamicDrawUsage); const ms = [];
-    for (const [mt, gs] of grupos) { const g = mergeGeometries(gs); g.setAttribute('aAnim', anim); const m = new THREE.InstancedMesh(g, enxertar(mt, tex), 0); m.instanceMatrix = matriz; m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.customDepthMaterial = enxertar(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), tex, true); cena.add(m); ms.push(m); }
+    for (const [mt, gs] of grupos) { const g = mergeGeometries(gs.map(solta)); g.setAttribute('aAnim', anim); const m = new THREE.InstancedMesh(g, enxertar(mt, tex), 0); m.instanceMatrix = matriz; m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.customDepthMaterial = enxertar(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }), tex, true); cena.add(m); ms.push(m); }
     p.descartar(); const l = new Lote(cena, ms, clipes, tex, max); l.anim = anim; l.matriz = matriz; l.tris = ms.reduce((s, m) => s + m.geometry.index.count / 3, 0); return l;
   }
   zerar() { this.n = 0; }
@@ -37,15 +40,18 @@ export class Lote { // todas as cópias distantes de um mesmo personagem
   enviar() { this.matriz.clearUpdateRanges(); this.anim.clearUpdateRanges(); this.matriz.addUpdateRange(0, this.n * 16); this.anim.addUpdateRange(0, this.n * 4); this.matriz.needsUpdate = this.anim.needsUpdate = true; for (const m of this.malhas) { m.count = this.n; m.visible = this.n > 0; } }
   descartar() { for (const m of this.malhas) { this.cena.remove(m); m.geometry.dispose(); m.material.dispose(); m.customDepthMaterial.dispose(); m.dispose(); } this.textura.dispose(); }
 }
+const solta = (o) => { const g = new THREE.BufferGeometry(), A = THREE.BufferAttribute; g.setAttribute('position', new A(o.P, 3)); g.setAttribute('normal', new A(o.N, 3)); g.setAttribute('uv', new A(o.U, 2)); g.setAttribute('color', new A(o.C, 3)); g.setAttribute('aOsso', new A(o.B, 4)); g.setAttribute('aPeso', new A(o.W, 4)); g.setIndex([...o.I]); return g; };
 function enxertar(mt, tex, prof) {
   const m = mt.clone(), antes = mt.onBeforeCompile, kv = mt.customProgramCacheKey?.() || ''; m.side = mt.side; m.envMap = mt.envMap || null;
   m.onBeforeCompile = (s, r) => { antes?.call(mt, s, r); s.uniforms.uOssos = { value: tex }; s.uniforms.uTempo = tempo; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + GLSL).replace('#include <beginnormal_vertex>', 'mat4 PL=pele();\n#include <beginnormal_vertex>\nobjectNormal=mat3(PL)*objectNormal;').replace('#include <begin_vertex>', (prof ? 'mat4 PD=pele();\n' : '') + '#include <begin_vertex>\ntransformed=(' + (prof ? 'PD' : 'PL') + '*vec4(transformed,1.)).xyz;'); };
   m.customProgramCacheKey = () => 'multidao' + (prof ? 'P' : '') + kv; return m;
 }
 
+export const novaUniao = (sis, cena) => new Uniao(sis, cena, tempo);
 // Gerencia NPCs de cidades e batalhas: decisões em fatias, vizinhança por grade e orçamento de personagens detalhados
 export class Populacao {
   constructor(sis, cena, { altura = () => 0, livre = () => true, colidir = () => {}, detalhados = 14, perto = 24, longe = 170 } = {}) { Object.assign(this, { sis, cena, altura, livre, colidir, detalhados, perto, longe, npcs: [], lotes: new Map(), fatia: 0, t: 0, grade: new Map(), prontos: new Map() }); this.f = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.s = new THREE.Sphere(); this.nLote = 0; }
+  get uniao() { return this._uniao ||= new Uniao(this.sis, this.cena, tempo); }
   async lote(id, max) { if (!this.lotes.has(id)) this.lotes.set(id, Lote.criar(this.sis, this.cena, id, max, max < 120 ? 2 : 3).then((l) => { if (l) this.prontos.set(id, l); return l; })); return this.lotes.get(id); }
   novo(id, x, z, extra) { const n = { id, x, z, y: this.altura(x, z), yaw: Math.random() * 6.28, clip: 'parado', ini: this.t - Math.random() * 3, vel: 1, esc: 0.94 + Math.random() * 0.12, espera: Math.random() * 6, casa: [x, z], raio: 12, hp: 100, vivo: true, ...extra }; this.npcs.push(n); return n; }
   async cidade(ids, qtd, cx, cz, raio) { const ok = ids.filter((i) => this.sis.corpoDe(i)); if (!ok.length) return 0; await Promise.all(ok.map((i) => this.lote(i, qtd + 8))); for (let k = 0, g = 0; k < qtd && g < qtd * 20; g++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * raio, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!this.livre(x, z)) continue; this.novo(ok[k++ % ok.length], x, z, { modo: 'cidade', raio: Math.min(raio, 14) }); } return qtd; }

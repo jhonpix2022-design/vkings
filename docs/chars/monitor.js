@@ -5,7 +5,7 @@ export class Monitor {
   fim(ms, extra) { // ms: tempo real desde o quadro anterior
     this.cpu = (this.cpu || 0) * 0.9 + (performance.now() - this.a) * 0.1; this.q.push(ms); if (this.q.length > 150) this.q.shift(); this.t += ms; if (this.t < 400) return; this.t = 0;
     const s = [...this.q].sort((x, y) => x - y), med = this.q.reduce((x, y) => x + y, 0) / this.q.length; this.fps = 1000 / med; this.p95 = 1000 / s[Math.floor(s.length * 0.95)];
-    if (this.q.length > 60) { this.esp = this.fps < 40 ? this.esp - 1 : this.fps > 55 ? this.esp + 1 : 0; if (this.esp <= -3) { this.nivel = Math.max(0.35, this.nivel - 0.15); this.esp = 0; } else if (this.esp >= 10) { this.nivel = Math.min(1, this.nivel + 0.1); this.esp = 0; } }
+    if (this.q.length > 60) { this.esp = this.fps < 46 ? this.esp - 1 : this.fps > 55 ? this.esp + 1 : 0; if (this.esp <= -3) { this.nivel = Math.max(0.35, this.nivel - 0.15); this.esp = 0; } else if (this.esp >= 10) { this.nivel = Math.min(1, this.nivel + 0.1); this.esp = 0; } }
     if (this.el && !this.el.hidden) this.desenhar(extra?.() || []);
   }
   desenhar(extra) {

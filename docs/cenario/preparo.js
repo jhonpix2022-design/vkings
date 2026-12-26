@@ -1,0 +1,23 @@
+// Preparo antes de entrar: com a tela de carregamento aberta, a placa de vídeo já recebe os efeitos, as malhas e as texturas. Nada disso fica para o meio do jogo, onde viraria travada.
+import * as THREE from 'three'; import { VOLUME } from '../chars/fusao.js'; import { materialPelo } from '../mundo/pelo.js';
+const pausa = (ms = 0) => new Promise((ok) => setTimeout(ok, ms));
+export function compilar(G) { // pede todos os efeitos de uma vez; o navegador prepara vários ao mesmo tempo, sem parar a página
+  const { renderer: R, camera, composer } = G.motor, antes = R.getRenderTarget(); R.setRenderTarget(composer.renderTarget1); let l; try { l = R.compile(G.scene, camera); } finally { R.setRenderTarget(antes); } return l;
+}
+export async function prontos(G, limite = 20000, aoAvancar) { // espera os programas ficarem prontos sem travar
+  const P = G.motor.renderer.info.programs, t0 = performance.now(), paralelo = G.motor.renderer.extensions.has('KHR_parallel_shader_compile'); for (;;) { const falta = paralelo ? P.filter((p) => !p.isReady()).length : 0; aoAvancar?.(1 - falta / Math.max(1, P.length)); if (!falta || performance.now() - t0 > limite) return; await pausa(16); }
+}
+export function olhar(G, p, yaw, alt = 1.9, pitch = -0.05) { // um quadro de verdade, por trás da tela de carregamento
+  const { camera, composer, sun } = G.motor, W = G.world; camera.position.set(p.x, p.y + alt, p.z); camera.rotation.set(pitch, yaw, 0, 'YXZ'); camera.updateMatrixWorld(); W.quadro(camera.position); W.seguir(camera.position); W.sky.position.copy(camera.position); sun.target.position.set(p.x, p.y, p.z); sun.position.copy(sun.target.position).add(new THREE.Vector3(40, 110, 60)); G.elenco?.quadro(0.016, camera, G.hora || 0.5, W.sky); G.motor.renderer.shadowMap.needsUpdate = true; composer.render(0.016);
+}
+function amostras(G) { // um grão de cada combinação que só aparece mais tarde: rostos de perto e peças juntas
+  const { mat } = G.elenco.sis, g = new THREE.Group(), b = [new THREE.Bone()], esq = new THREE.Skeleton(b), feito = new Set(); const geo = (cor, morfa) => { const x = new THREE.PlaneGeometry(0.004, 0.004), n = 4; x.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(n * 4), 4)); x.setAttribute('skinWeight', new THREE.BufferAttribute(Float32Array.from({ length: n * 4 }, (_, i) => +!(i % 4)), 4)); if (cor) x.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 4).fill(1), 4)); if (morfa) { x.morphTargetsRelative = true; x.morphAttributes.position = [0, 1, 2, 3].map(() => new THREE.BufferAttribute(new Float32Array(n * 3), 3)); } return x; };
+  const por = (m, cor, morfa) => { const k = [m.name.split('_')[1], m.side, cor, morfa, !!m.map, !!m.normalMap, !!m.roughnessMap, m.alphaTest].join(); if (feito.has(k)) return; feito.add(k); const o = new THREE.SkinnedMesh(geo(cor, morfa), m); o.bind(esq, new THREE.Matrix4()); o.boundingSphere = VOLUME; o.frustumCulled = false; o.castShadow = o.receiveShadow = true; g.add(o); };
+  for (const m of [...mat.cache.values()]) { if (!m.lib) continue; const t = m.lib[0].split('_')[0]; por(mat.branca(m, 'f'), true, false); if (/^(pele|olho|cilio|fio|fiocapa|pelo|metal)$/.test(t)) por(mat.variante(m, 'm'), m.vertexColors, true); } for (const [x, m] of [[G.montaria?.nivs?.[2], G.montaria?.pelo], ...Object.values(G.fauna?.modelos || {}).slice(0, 1).flatMap((q) => { const x = q.scene.getObjectByName('nivel2')?.geometry; return [[x, materialPelo()], [x, materialPelo({ casca: 0.5 })]]; })]) if (x && m) { const o = new THREE.SkinnedMesh(x, m); o.bind(esq, new THREE.Matrix4()); o.boundingSphere = VOLUME; o.scale.setScalar(0.001); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; g.add(o); } // bichos e cavalos
+  g.add(b[0]); return g;
+}
+export async function aquecer(G, aoAvancar) {
+  const f = G.elenco?.sis?.fusao, p = G.pl.pos.clone(), vistas = [0, 1.57, 3.14, 4.71]; const am = G.elenco?.sis ? amostras(G) : null; if (am) { am.position.copy(p).y += 0.5; G.scene.add(am); } compilar(G); await prontos(G, 20000, (k) => aoAvancar(k * 0.5)); const o = G.pl.o.visible;
+  for (let i = 0; i < 4; i++) { olhar(G, p, vistas[i]); await G.elenco?.sis?.mat.prontas(); await pausa(); if (f) for (let k = 0; k < 14; k++) { f.quadro(16); if (![...G.elenco.sis.vivos].some((x) => x.sujo && x.visivel && x.raiz.parent)) break; await pausa(); } aoAvancar(0.5 + (i + 1) * 0.1); }
+  compilar(G); await prontos(G, 6000); for (const y of vistas) { olhar(G, p, y); await pausa(); } G.pl.o.visible = o; if (am) { am.removeFromParent(); am.traverse((x) => { if (x.geometry?.type === 'PlaneGeometry') x.geometry.dispose(); }); } aoAvancar(1);
+}

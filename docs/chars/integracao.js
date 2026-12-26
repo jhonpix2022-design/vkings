@@ -1,8 +1,8 @@
 // Ponte entre o jogo e o sistema de personagens. Sem arquivos GLB reais, o jogo segue exatamente como antes.
 import * as THREE from 'three';
-import { Ativos } from './ativos.js'; import { Acervo } from './animacao.js'; import { Materiais } from './materiais.js'; import { Sistema } from './personagem.js'; import { Hrafnvik } from '../mundo/gente.js'; import { canonico } from './ossos.js'; import { ELENCO } from './catalogo.js'; import { CLIPES_LUTA, CLIPES_INIMIGO } from '../mundo/golpes.js';
+import { Ativos } from './ativos.js'; import { Acervo } from './animacao.js'; import { Fusao } from './fusao.js'; import { Materiais } from './materiais.js'; import { Sistema } from './personagem.js'; import { Hrafnvik } from '../mundo/gente.js'; import { canonico } from './ossos.js'; import { ELENCO } from './catalogo.js'; import { CLIPES_LUTA, CLIPES_INIMIGO } from '../mundo/golpes.js';
 
-export async function montar(renderer, { ajustar } = {}) { const at = new Ativos(renderer); await at.manifesto(); const ac = new Acervo(at), mat = new Materiais(at, ajustar), sis = new Sistema(at, ac, mat, canonico); return { at, ac, mat, sis, iniciar: () => ac.iniciar() }; }
+export async function montar(renderer, { ajustar } = {}) { const at = new Ativos(renderer); await at.manifesto(); const ac = new Acervo(at), mat = new Materiais(at, ajustar), sis = new Sistema(at, ac, mat, canonico); sis.fusao = new Fusao(sis, renderer); return { at, ac, mat, sis, iniciar: () => ac.iniciar() }; }
 
 export async function prepararElenco(G, renderer, { ajustar, heightAt, slopeAt, collide, blocked, SITES }) {
   const e = await montar(renderer, { ajustar }), { sis, ac, mat } = e, m = G.models, papel = {}; G.elenco = e;

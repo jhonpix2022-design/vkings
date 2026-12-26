@@ -8,7 +8,8 @@ const PI = Math.PI, V2 = THREE.Vector2, sorte = (s) => () => { s = (s * 16807 + 
 
 // ---------- texturas feitas aqui: pedra talhada, reboco, calçamento e vitral ----------
 const H = (i, j, k) => { const s = Math.sin(i * 127.1 + j * 311.7 + k * 74.7) * 43758.5453; return s - Math.floor(s); };
-const ruido = (x, y, k) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), m = (a) => ((a % k) + k) % k; return lerp(lerp(H(m(i), m(j), k), H(m(i + 1), m(j), k), u), lerp(H(m(i), m(j + 1), k), H(m(i + 1), m(j + 1), k), u), v); };
+const TAB = new Map(), HT = (i, j, k) => { let t = TAB.get(k); if (!t) { t = new Float64Array(k * k); for (let a = 0; a < k; a++) for (let b = 0; b < k; b++) t[a * k + b] = H(a, b, k); TAB.set(k, t); } return t[i * k + j]; };
+const ruido = (x, y, k) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g), m = (a) => ((a % k) + k) % k; return lerp(lerp(HT(m(i), m(j), k), HT(m(i + 1), m(j), k), u), lerp(HT(m(i), m(j + 1), k), HT(m(i + 1), m(j + 1), k), u), v); };
 const nuvem = (u, v, k, n = 4) => { let s = 0, a = 0.5; for (let o = 0; o < n; o++) { s += a * ruido(u * k, v * k, k); k *= 2; a *= 0.5; } return s; };
 function tecer(cen, nome, N, f, forca) { // f(u, v) devolve [altura, r, g, b, aspereza]
   const alt = new Float32Array(N * N), c = new Uint8Array(N * N * 4), n = new Uint8Array(N * N * 4), o = new Uint8Array(N * N * 4), b = (x) => clamp(x) * 255;

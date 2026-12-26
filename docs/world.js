@@ -15,7 +15,8 @@ export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 214
 export const semear = (n) => { seed = n; }; // sorteio próprio para cada reino, sem mexer no mapa de Hrafnvik
 const rr = (a, b) => a + rnd() * (b - a);
 
-const h2 = (x, y) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
+const HX = new Int32Array(65536).fill(0x7fffffff), HY = new Int32Array(65536), HV = new Float64Array(65536); // sorteios já feitos: o relevo pergunta sempre pelos mesmos cantos
+const h2 = (x, y) => { const i = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 8 & 65535; if (HX[i] === x && HY[i] === y) return HV[i]; const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453, r = s - Math.floor(s); if (x === (x | 0) && y === (y | 0)) { HX[i] = x; HY[i] = y; HV[i] = r; } return r; };
 function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j;
   const u = f * f * (3 - 2 * f), v = g * g * (3 - 2 * g);
@@ -351,7 +352,7 @@ export function buildWorld(scene, cen, quality) {
   out.sky = skyM; out.sea = seaM; out.fiordes = fio; out.floresta = null;
   out.seguir = (p) => { // mar e montanhas do horizonte acompanham quem viaja; ilha longe demais não é desenhada
     seaM.position.set(p.x, 0, p.z); const d = Math.hypot(p.x, p.z), k = Math.max(0, 1 - 230 / (d + 1e-3)); fio.position.set(p.x * k, 0, p.z * k); ILHAS.forEach((I, i) => { out.terras[i].visible = Math.hypot(p.x - I.x, p.z - I.z) < 1080; }); };
-  out.setGrass = (n) => { if (out.grass) { scene.remove(out.grass); out.grass.geometry.dispose(); } out.grass = n ? capim(cen, n) : null; if (n) scene.add(out.grass); };
+  let feita = 0; out.setGrass = (n) => { if (out.grass && n && n <= feita) { out.grass.geometry.instanceCount = Math.max(1, Math.round(n / 3.4)); return; } /* menos grama: só desenha menos, sem refazer */ feita = n; if (out.grass) { scene.remove(out.grass); out.grass.geometry.dispose(); } out.grass = n ? capim(cen, n) : null; if (n) scene.add(out.grass); };
   out.setGrass(quality.grass); const mata = out.mata = new THREE.Group(); scene.add(mata); const floresta = out.floresta = scatter(mata, cen); out.quadro = (p, f) => { mata.visible = Math.hypot(p.x, p.z) < 760; if (mata.visible) floresta.quadro(p, f); };
   const put = (o, x, z, ry = 0, dy = 0) => { o.position.set(x, heightAt(x, z) + dy, z); o.rotation.y = ry; scene.add(o); return o; };
   const prop = (n, x, z, size, ry = rnd() * 6, r = size * 0.5) => { const o = obras.objeto(cen, n, n === 'barrel' || n === 'crate_A_big' || n === 'resource_lumber' ? size : 1); put(o, x, z, ry); if (r) addCircle(x, z, r); return o; };

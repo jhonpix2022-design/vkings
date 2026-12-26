@@ -1,7 +1,7 @@
 // Moradores com vida própria: rotina, ofício, conversa, memória, medo e lei. A multidão distante continua barata (multidao.js).
 import * as THREE from 'three';
 import { perigo, CALMA } from '../chars/alerta.js';
-import { Populacao, Lote, QUADROS } from '../chars/multidao.js';
+import { Populacao, Lote, QUADROS } from '../chars/multidao.js'; import { folga } from '../chars/fusao.js';
 import { carregarRostos } from '../chars/vida.js';
 import { ferramenta } from '../cenario/oficios.js';
 import { POR_ID } from '../chars/catalogo.js';
@@ -27,7 +27,7 @@ export class Mapa { // caminhos dentro da vila: grade de 0,75 m e busca A*
   }
 }
 
-let ultimaFolga = 0; const folga = async () => { if (performance.now() - ultimaFolga < 10) return; await new Promise((ok) => setTimeout(ok, 0)); ultimaFolga = performance.now(); }; // devolve a vez ao quadro sem atrasar a fila
+// a folga entre tarefas vem de chars/fusao.js
 export class Vila extends Populacao {
   constructor(sis, G, op) { super(sis, G.scene, op); Object.assign(this, { G, cen: G.cen, crime: { n: 0, t: 0 }, alarme: 0, rodas: [], ultimo: {}, foco: null, papo: null, legendaAte: 0, prontoParaFoco: 0, espera: {}, perto: 26, F }); }
   async nascer(ids) {
@@ -57,7 +57,7 @@ export class Vila extends Populacao {
     // os clipes de cada tipo de corpo são convertidos agora, e não no meio de uma cena
     const sexo = new Set(); for (const n of [...this.npcs]) { const k = POR_ID.get(n.id).pecas.corpo + (n.guarda ? POR_ID.get(n.id).estilo : ''); if (sexo.has(k)) continue; sexo.add(k); const p = await this.sis.criar(n.id, { nivel: 2 }); this.vestiu(n, p); for (const a of ACOES_VILA) { await p.preparar(a); await folga(); } this.guardar(n.id, p); }
   }
-  lote(id, max) { if (!this.lotes.has(id)) this.lotes.set(id, Lote.criar(this.sis, this.cena, id, max, 2, [...QUADROS, 'sentado', 'varre', 'martela', 'racha', 'conversa1', 'ouve', 'danca', 'brinda'], !this.guardas?.has(id)).then((l) => { if (l) this.prontos.set(id, l); return l; })); return this.lotes.get(id); }
+  lote(id, max) { if (!this.lotes.has(id)) this.lotes.set(id, Lote.criar(this.sis, this.cena, id, max, 2, [...QUADROS, 'sentado', 'varre', 'martela', 'racha', 'conversa1', 'ouve', 'danca', 'brinda'], !this.guardas?.has(id), this.soltos ? null : this.uniao).then((l) => { if (l) this.prontos.set(id, l); return l; })); return this.lotes.get(id); }
 
   // ---------- rotina ----------
   hora() { const t = this.G.hora || 0; return t < 1.2 ? 'Bom dia' : t < 2.4 ? 'Boa tarde' : 'Boa noite'; }

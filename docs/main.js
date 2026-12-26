@@ -15,6 +15,8 @@ import { Monitor } from './chars/monitor.js';
 import { erguer } from './mundo/reinos.js';
 import { Mundo, PAINEIS } from './mundo/mundo.js';
 import { Contas, temSaga } from './mundo/conta.js';
+import { aquecer, compilar } from './cenario/preparo.js'; import { FOLGA } from './chars/fusao.js';
+import { assentarMundo } from './cenario/assentar.js';
 import { mirar } from './mundo/flechas.js';
 
 const $ = (s) => document.querySelector(s), body = document.body;
@@ -27,7 +29,7 @@ let qn = store.get('imagem'); if (!Q[qn]) qn = 'media';
 
 // ---------- renderização ----------
 const renderer = new THREE.WebGLRenderer({ canvas: $('#c'), powerPreference: 'high-performance' });
-renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
+renderer.shadowMap.enabled = true; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.2;
 const scene = new THREE.Scene(); scene.fog = new THREE.FogExp2(0xffffff, 0.005);
 const camera = new THREE.PerspectiveCamera(58, 1, 0.12, 1900);
 const hemi = new THREE.HemisphereLight(), sun = new THREE.DirectionalLight(); scene.add(hemi, sun, sun.target);
@@ -48,9 +50,19 @@ function poupar(n) { // sem fôlego e já no piso de HD: corta efeitos, não a n
   poupa = n; const q = Q[qn]; atmosfera.enabled = qn !== 'baixa' && n < 2; atmosfera.qualidade(qn === 'alta' && n < 1); sombra(n < 1 ? q.shadow : Math.min(q.shadow, 1024)); G.world?.setGrass(n < 1 ? q.grass : Math.round(q.grass * (n < 2 ? 0.5 : 0.25))); G.world?.quadro(camera.position, true);
 }
 function setQ(n) { qn = n; store.set('imagem', n); scale = teto = 1; ritmo.espera = 4; ritmo.mau = ritmo.bom = 0; const q = Q[n]; bloom.enabled = q.bloom; grade.uniforms.uNit.value = q.nitidez; U.uDet.value = n === 'baixa' ? 0 : 1; poupar(0); document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === n)); resize(); }
-function ajustarRitmo(f) { // uma medida a cada 2,5 s de jogo; travadas de carregamento não contam e a resolução volta quando sobra fôlego
-  const r = ritmo; if (f < 38) { r.bom = 0; if (++r.mau < 2) return; r.mau = 0; if (r.subiu) { teto = scale / 1.15 + 1e-3; r.subiu = false; } if (!noPiso) { scale *= 0.87; resize(); } else if (f < 32 && poupa < 2) poupar(poupa + 1); }
-  else { r.mau = 0; if (f > 55 && scale < Math.min(1, teto)) { if (++r.bom >= 4) { r.bom = 0; scale = Math.min(1, teto, scale * 1.15); r.subiu = true; resize(); } } else { r.bom = 0; if (f > 55) r.subiu = false; } }
+function ajustarRitmo(f, cpu = 0) { // uma medida a cada 1,2 s de jogo, mirando 60 quadros. Só corta nitidez se isso render quadros; se não render, devolve
+  const r = ritmo, meta = 50; if (f < meta) {
+    r.bom = 0; if (++r.mau < (f < 34 ? 1 : 2)) return; r.mau = 0; if (r.inutil > performance.now() || cpu > 700 / f) return; // quem segura não é a placa de vídeo
+    if (r.base && r.cortes >= 2 && f < r.base * 1.08) { r.cortes = r.base = 0; r.inutil = performance.now() + 90000; scale = Math.min(1, teto); if (poupa) poupar(0); resize(); return; }
+    r.base ||= f; r.cortes = (r.cortes || 0) + 1; if (r.subiu) { teto = scale / 1.15 + 1e-3; r.subiu = false; } if (!noPiso) { scale *= f < 34 ? 0.8 : 0.88; resize(); } else if (f < 42 && poupa < 2) poupar(poupa + 1);
+  } else { r.mau = 0; r.base = r.cortes = 0; if (f > 56 && scale < Math.min(1, teto)) { if (++r.bom >= 7) { r.bom = 0; scale = Math.min(1, teto, scale * 1.15); r.subiu = true; resize(); } } else { r.bom = 0; if (f > 56) r.subiu = false; } }
+}
+// qual placa o navegador está usando de verdade
+const placa = (() => { try { const g = renderer.getContext(), e = g.getExtension('WEBGL_debug_renderer_info'), n = String(g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER)); return { nome: (n.match(/ANGLE \([^,]*, ?([^,]*?)(?: \(0x| Direct3D| OpenGL|,|\))/)?.[1] || n).slice(0, 60), sem: /swiftshader|llvmpipe|software|basic render/i.test(n), fraca: !/arc/i.test(n) && /intel|radeon(\(tm\))? (vega \d+ )?graphics|vega \d+ graphics/i.test(n) }; } catch { return { nome: '?' }; } })();
+function avisarPlaca() { // o mais comum em computador com placa boa: o navegador escolhe o vídeo integrado, ou nenhum
+  if (touch || (!placa.sem && !placa.fraca)) return; const d = document.createElement('details'); d.id = 'placa'; d.open = !!placa.sem; const q = (t, e) => { const x = document.createElement(e); x.textContent = t; d.append(x); };
+  q(placa.sem ? 'O jogo está sem placa de vídeo e vai ficar lento. Veja como ligar' : `O jogo está usando ${placa.nome}. Tem outra placa de vídeo? Veja como usar`, 'summary'); if (placa.sem) q('No Chrome ou Edge, abra Configurações, Sistema, ligue "Usar aceleração gráfica quando disponível" e reinicie o navegador.', 'p');
+  q('No Windows, abra Configurações, Sistema, Tela, Elementos gráficos. Adicione o navegador, clique em Opções e escolha "Alto desempenho". Depois feche e abra o navegador.', 'p'); $('#btns').after(d);
 }
 
 // ---------- entrada ----------
@@ -245,22 +257,27 @@ G.step = (raw) => {
   if (G.elenco) { G.elenco.sis.vies = monitor.nivel * Q[qn].vies; if (G.elenco.pop) G.elenco.pop.detalhados = Math.round(14 * monitor.nivel); G.elenco.quadro(G.mode === 'pause' || PAINEIS.includes(G.mode) ? 0 : raw, camera, tod + (G.valhalla?.ativo ? 50 : 0), G.world.sky); }
   grade.uniforms.uLow.value = lerp(grade.uniforms.uLow.value, G.pl.dead ? 1 : 0, 0.04);
 };
+let quadroN = 0; // a sombra é redesenhada quadro sim, quadro não: a 60 por segundo não se nota, e custa metade
 function frame(now) {
-  requestAnimationFrame(frame); const raw = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (G.manual) return; monitor.inicio(); G.step(raw); composer.render(raw); monitor.fim(raw * 1000, () => { const s = G.elenco?.sis, t = $('#c'); return [['Resolução', `${t.width} × ${t.height}`], ...(s?.vivos.size ? [['Personagens por nível', s.porNivel?.join(' / ')], ['NPCs em lote', G.elenco.pop?.nLote || 0]] : [])]; });
-  if (G.mode === 'play') { fps.n++; fps.t += raw; if (ritmo.espera > 0) { ritmo.espera -= raw; fps.n = fps.t = 0; } else if (fps.t > 2.5) { ajustarRitmo(fps.n / fps.t); fps.n = fps.t = 0; } } else ritmo.espera = Math.max(ritmo.espera, 1.5);
+  requestAnimationFrame(frame); const raw = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (G.manual) return; monitor.inicio(); G.step(raw); renderer.shadowMap.needsUpdate = (quadroN = quadroN + 1 & 1) === 0; composer.render(raw); monitor.fim(raw * 1000, () => { const s = G.elenco?.sis, t = $('#c'); return [['Placa de vídeo', placa.nome], ['Resolução', `${t.width} × ${t.height}`], ...(s?.vivos.size ? [['Personagens por nível', s.porNivel?.join(' / ')], ['NPCs em lote', G.elenco.pop?.nLote || 0]] : [])]; });
+  if (G.mode === 'play') { fps.n++; fps.t += raw; if (ritmo.espera > 0) { ritmo.espera -= raw; fps.n = fps.t = 0; } else if (fps.t > 1.2) { ajustarRitmo(fps.n / fps.t, monitor.cpu); fps.n = fps.t = 0; } } else ritmo.espera = Math.max(ritmo.espera, 1.5);
 }
-G.render = () => composer.render(0.016);
+G.render = () => { renderer.shadowMap.needsUpdate = true; composer.render(0.016); };
 G.motor = { camera, renderer, composer, sun, ajustarRitmo, estado: () => ({ scale, teto, noPiso, poupa, q: qn }) };
 
 async function boot(data) {
   try {
-    const bar = $('#load i'); const pg = [0, 0], anda = () => { bar.style.width = pg[0] * 30 + pg[1] * 45 + '%'; }, cen = new Cenario(renderer); [G.models] = await Promise.all([loadModels((p) => { pg[0] = p; anda(); }), cen.carregar((p) => { pg[1] = p; anda(); })]); await new Promise((r) => setTimeout(r, 30));
-    G.cen = cen; G.world = buildWorld(scene, cen, Q[qn]); bar.style.width = '82%'; await new Promise((r) => setTimeout(r, 30)); erguer(G, cen); bar.style.width = '90%'; await new Promise((r) => setTimeout(r, 30));
+    const bar = $('#load i'); const pg = [0, 0], anda = () => { bar.style.width = pg[0] * 25 + pg[1] * 35 + '%'; }, cen = new Cenario(renderer); [G.models] = await Promise.all([loadModels((p) => { pg[0] = p; anda(); }), cen.carregar((p) => { pg[1] = p; anda(); })]); await new Promise((r) => setTimeout(r, 30));
+    G.cen = cen; G.world = buildWorld(scene, cen, Q[qn]); bar.style.width = '66%'; await new Promise((r) => setTimeout(r, 30)); erguer(G, cen); bar.style.width = '74%'; await new Promise((r) => setTimeout(r, 30));
     try { await prepararElenco(G, renderer, { ajustar: (m) => tune(m, 'base'), heightAt, slopeAt, collide, blocked, SITES }); } catch (e) { console.warn('Personagens importados indisponíveis; usando os modelos atuais.', e); G.elenco = null; }
     G.fx = new FX(scene); G.pl = new Player(G.models, G); scene.add(G.pl.o); const s = data?.save || G.contas.ler(); if (s && Array.isArray(s.lit)) G.save = { ...blank(), ...s };
     new Mundo(G, { touch, hud, keep, body }); try { await G.mundo.preparar(); } catch (e) { console.warn('Mundo:', e); throw e; } G.mundo.pronto = true; hud.marks?.forEach((m) => m.e.remove()); hud.marks = null;
-    applySave(); setQ(qn); botoes(); G.contas.mostrarQuem();
-    G.mode = 'title'; $('#load').hidden = true; $('#btns').hidden = false; addEventListener('resize', () => { resize(); hud.cw = $('#compass').clientWidth; }); last = performance.now(); requestAnimationFrame(frame); G.completando = G.mundo.completar().catch((e) => console.warn('Mundo:', e));
+    assentarMundo(G); applySave(); setQ(qn); avisarPlaca(); botoes(); G.contas.mostrarQuem();
+    // o resto do mundo e os efeitos ficam prontos aqui, com a barra na tela, e não durante a partida
+    const aviso = document.createElement('p'); aviso.id = 'preparo'; $('#load').after(aviso); const diz = (t, k) => { aviso.textContent = t; bar.style.width = 80 + k * 20 + '%'; }; G.mode = 'title'; G.step(0.016); diz('Acendendo as fogueiras…', 0); compilar(G); await new Promise((r) => setTimeout(r, 30)); diz('Reunindo o povo…', 0.1);
+    let anda2 = 0.1; const passo = setInterval(() => { anda2 += (0.6 - anda2) * 0.06; diz('Reunindo o povo…', anda2); }, 250); G.completando = G.mundo.completar().catch((e) => console.warn('Mundo:', e)); await Promise.race([G.completando, new Promise((r) => setTimeout(r, 45000))]); clearInterval(passo);
+    try { await aquecer(G, (k) => diz('Afiando os machados…', 0.6 + k * 0.4)); } catch (e) { console.warn('Preparo:', e); } FOLGA.ms = 5; aviso.remove();
+    $('#load').hidden = true; $('#btns').hidden = false; addEventListener('resize', () => { resize(); hud.cw = $('#compass').clientWidth; }); last = performance.now(); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('#load').hidden = true; $('#mp').textContent = 'O jogo não conseguiu abrir. Confira se o navegador está atualizado e com a aceleração de vídeo (WebGL) ligada.'; }
 }
 G.contas = new Contas(store, { trocar: (s) => trocarSaga(s), temporario: () => (G.mundo?.pronto ? G.save : null), jogando: () => !!G.began, avisar: () => { if (G.mode === 'play') hud.toast('Saga em dois aparelhos', 'Pause e abra a conta para escolher qual continua', 5); } }); G.contas.antes = () => { if (G.mundo?.pronto) keep(); };

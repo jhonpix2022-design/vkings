@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as clonar } from 'three/addons/utils/SkeletonUtils.js';
 import { Rig, fecharMao, UMA_VEZ, ESTILOS } from './animacao.js';
 import { POR_ID } from './catalogo.js';
-import { Vida } from './vida.js'; import { Chao } from './chao.js';
+import { VOLUME } from './fusao.js'; import { Vida, esculpir } from './vida.js'; import { Chao } from './chao.js';
 export const ESCUDO = 0.72; // tamanho dos escudos em relação ao modelo original (92 cm): 66 cm de lado a lado
 const MENOR = new THREE.Matrix4().makeScale(ESCUDO, ESCUDO, 0.95);
 
@@ -38,17 +38,17 @@ export class Personagem {
     this.pecas.set('corpo', { modelo, nome: ficha.id }); modelo.entrar(this); modelo.g.forEach((g, n) => g && this.anexar(modelo, n)); this.lod(Math.max(n0, 0)); sis.vivos.add(this); for (const l of 'LR') fecharMao(this.rig, l, 0.34); // mão relaxada
   }
   esqueleto(src) { // mesmas matrizes de repouso do arquivo, ossos deste personagem
-    let k = this.esqs.get(src); if (k) return k; const osso = (b) => { let o = this.ossos.get(b.name); if (!o) { const c = this.sis.nomeCanon(b.name); o = c && this.rig.mapa.get(c); } while (!o && b.parent) { b = b.parent; o = this.ossos.get(b.name); } return o || this.rig.mapa.get('hips'); };
-    this.esqs.set(src, k = new THREE.Skeleton(src.bones.map(osso), src.boneInverses)); return k;
+    const ch = src.boneInverses; let k = this.esqs.get(ch); if (k) return k; const osso = (b) => { let o = this.ossos.get(b.name); if (!o) { const c = this.sis.nomeCanon(b.name); o = c && this.rig.mapa.get(c); } while (!o && b.parent) { b = b.parent; o = this.ossos.get(b.name); } return o || this.rig.mapa.get('hips'); };
+    this.esqs.set(ch, k = new THREE.Skeleton(src.bones.map(osso), src.boneInverses)); return k;
   }
   anexar(modelo, n) {
     for (const [slot, p] of this.pecas) {
       if (p.modelo !== modelo || this.malhas.some((m) => m.userData.slot === slot && m.userData.n === n)) continue; const g = modelo.g[n], cena = g.scene, cor = CORES_PECA[p.nome] ? { ...this.ficha.cores, ...CORES_PECA[p.nome] } : this.ficha.cores; cena.updateMatrixWorld(true);
       cena.traverse((o) => {
-        if (!o.isMesh) return; const vc = !!o.geometry.attributes.color, mat = Array.isArray(o.material) ? o.material.map((m) => this.sis.mat.de(m, cor, vc)) : this.sis.mat.de(o.material, cor, vc); let m;
-        if (o.isSkinnedMesh) { m = new THREE.SkinnedMesh(o.geometry, mat); m.bind(this.esqueleto(o.skeleton), o.bindMatrix); this.corpo.add(m); }
-        else { m = new THREE.Mesh(o.geometry, mat); let pai = o.parent; if (slot === 'corpo') { while (pai && !this.ossos.has(pai.name)) pai = pai.parent; const alvo = (pai && this.ossos.get(pai.name)) || this.corpo; m.applyMatrix4((pai || cena).matrixWorld.clone().invert().multiply(o.matrixWorld)); alvo.add(m); } else { m.applyMatrix4(slot === 'mao_e' && p.nome.startsWith('escudo') ? MENOR.clone().multiply(o.matrixWorld) : o.matrixWorld); (slot.startsWith('mao') ? this.alca(slot) : this.encaixe(slot)).add(m); } }
-        m.name = o.name; m.userData = { ...o.userData, n, slot }; m.frustumCulled = false; m.castShadow = n < 3 && !/cilios|olhos/.test(o.name); m.receiveShadow = true; m.visible = false; this.malhas.push(m);
+        if (!o.isMesh) return; const vc = !!o.geometry.attributes.color, mat = Array.isArray(o.material) ? o.material.map((m) => this.sis.mat.de(m, cor, vc)) : this.sis.mat.de(o.material, cor, vc); const rig = (x) => this.sis.mat.variante(x, 'r'); let m;
+        if (o.isSkinnedMesh) { m = new THREE.SkinnedMesh(o.geometry, mat); m.bind(this.esqueleto(o.skeleton), o.bindMatrix); m.boundingSphere = VOLUME; this.corpo.add(m); }
+        else { m = new THREE.Mesh(o.geometry, Array.isArray(mat) ? mat.map(rig) : rig(mat)); let pai = o.parent; if (slot === 'corpo') { while (pai && !this.ossos.has(pai.name)) pai = pai.parent; const alvo = (pai && this.ossos.get(pai.name)) || this.corpo; m.applyMatrix4((pai || cena).matrixWorld.clone().invert().multiply(o.matrixWorld)); alvo.add(m); } else { m.applyMatrix4(slot === 'mao_e' && p.nome.startsWith('escudo') ? MENOR.clone().multiply(o.matrixWorld) : o.matrixWorld); (slot.startsWith('mao') ? this.alca(slot) : this.encaixe(slot)).add(m); } }
+        m.name = o.name; m.userData = { ...o.userData, n, slot, mat0: m.material }; m.frustumCulled = false; m.castShadow = m.userData.sombra = n < 3 && !/cilios|olhos/.test(o.name); m.receiveShadow = true; m.visible = false; this.malhas.push(m);
       });
     }
     if (this.sup && this.supT >= 1) for (const x in this.sup) this.assentar(x); this.mostrar();
@@ -114,7 +114,7 @@ export class Personagem {
   mostrar() { this.bainha(); this.correia(); // cada peça usa o nível pedido ou, enquanto carrega, o mais próximo disponível
     const tem = new Map(); for (const m of this.malhas) { const u = m.userData; (tem.get(u.slot) || tem.set(u.slot, new Set()).get(u.slot)).add(u.n); }
     const usa = new Map([...tem].map(([s, c]) => [s, [...c].sort((a, b) => Math.abs(a - this.nivel) - Math.abs(b - this.nivel) || b - a)[0]])); const tapa = [...this.pecas].filter(([, p]) => !/^trapos/.test(p.nome)).map(([s]) => ESCONDE[s]).filter(Boolean), ne = this.pecas.get('elmo')?.nome || '', elmo = /fechado/i.test(ne), topo = !!ne && !/^coroa/.test(ne);
-    for (const m of this.malhas) { const u = m.userData; m.visible = usa.get(u.slot) === u.n && !(u.slot === 'corpo' && tapa.some((r) => r.test(m.name))) && !(u.slot === 'cabelo' && (elmo || (topo && /topo/.test(m.name)))) && !this.oculta?.has(u.slot === 'bainha' ? 'mao_d' : u.slot === 'alca' ? 'mao_e' : u.slot); }
+    for (const m of this.malhas) { const u = m.userData; m.visible = usa.get(u.slot) === u.n && !(u.slot === 'corpo' && tapa.some((r) => r.test(m.name))) && !(u.slot === 'cabelo' && (elmo || (topo && /topo/.test(m.name)))) && !this.oculta?.has(u.slot === 'bainha' ? 'mao_d' : u.slot === 'alca' ? 'mao_e' : u.slot); u.quer = m.visible; } this.sis.fusao?.vestir(this);
   }
   get chao() { return this._chao ||= new Chao(this); }
   viver() { return this.vida ||= new Vida(this); } // liga olhar, piscadas e fala
@@ -127,7 +127,7 @@ export class Personagem {
     const d = dist / vies / Math.max(1, this.altura / 1.8); let n = 0; while (n < 3 && d > DIST[n] * (this.nivel > n ? 0.88 : 1)) n++; this.lod(n); if (this.supT < 1) { this.supT = Math.min(1, this.supT + dt / 0.28); this.mover(this.supT); } if (this.largando) this.soltando(dt); if (this.externo) return;
     this.resto += dt; if (!this.visivel) return; const cada = [1, 1, 2, 4][n]; if (++this.salto % cada) return; this.vida?.antes(); this.mx.update(this.resto); if (this.vida && n < 3) { this.vida.modo = this.querer === 'morte' ? 'chao' : n < 2 && !SENTA.test(this.querer) ? 'pe' : null; this.vida.depois(this.resto, this.raiz.rotation.y, this.raiz.position, dist < 9); } this.resto = 0;
   }
-  descartar() { this.morto = true; this.mx.stopAllAction(); for (const p of new Set([...this.pecas.values()].map((x) => x.modelo))) p.sair(this); for (const s of this.esqs.values()) s.dispose(); this.raiz.removeFromParent(); this.sis.vivos.delete(this); }
+  descartar() { this.morto = true; this.sis.fusao?.despir(this); this.mx.stopAllAction(); for (const p of new Set([...this.pecas.values()].map((x) => x.modelo))) p.sair(this); for (const s of this.esqs.values()) s.dispose(); this.raiz.removeFromParent(); this.sis.vivos.delete(this); }
 }
 
 export class Sistema {
@@ -140,12 +140,15 @@ export class Sistema {
   async criar(id, { nivel = 3 } = {}) { // mostra primeiro o nível leve e melhora sozinho quando chega perto
     const mod = this.corpoDe(id); if (!mod) return null; await mod.pedir(nivel, 5); const p = new Personagem(this, this.fichaDe(id), mod); if (this.situacao(id) === 'modular') await Promise.all(Object.entries(p.ficha.pecas).filter(([s]) => s !== 'corpo').map(([s, n]) => p.equipar(s, n))); return p;
   }
+  antecipar(ids, nivel = 2) { // baixa tudo em paralelo enquanto as pessoas são montadas uma a uma
+    for (const id of ids) { const mod = this.corpoDe(id); if (!mod) continue; const l = [mod], f = POR_ID.get(id); if (this.situacao(id) === 'modular') for (const [s, n] of Object.entries(f.pecas)) if (s !== 'corpo') l.push(this.modelo('peca', s, n, f.pecas.corpo)); for (const m of l) m?.pedir(nivel, 1).catch(() => 0); }
+  }
   async precarregar(id) { const mod = this.corpoDe(id); if (!mod) return false; const l = [mod]; if (this.situacao(id) === 'modular') for (const [s, n] of Object.entries(POR_ID.get(id).pecas)) if (s !== 'corpo') l.push(this.modelo('peca', s, n, POR_ID.get(id).pecas.corpo)); await Promise.all(l.flatMap((m) => m.urls.map((_, n) => m.pedir(n, 5)))); return true; }
   criarSync(id) { const mod = this.corpoDe(id); if (!mod?.g.some(Boolean)) return null; const p = new Personagem(this, this.fichaDe(id), mod); if (this.situacao(id) === 'modular') for (const [s, n] of Object.entries(p.ficha.pecas)) if (s !== 'corpo') { const m = this.modelo('peca', s, n, p.ficha.pecas.corpo); p.pecas.set(s, { modelo: m, nome: n }); m.entrar(p); m.g.forEach((g, k) => g && p.anexar(m, k)); } p.punho(); return p; }
   avulso(gltf, nome) { const m = new Modelo(this.at, { lods: [{ url: '' }] }); m.g[0] = gltf; const id = nome.replace(/\.gl(b|tf)$/i, ''), p = new Personagem(this, { ...this.fichaDe(id), nome: id }, m); return p; } // arquivo solto pelo usuário
   atualizar(dt, camera) {
     camera.updateMatrixWorld(); this.f.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); const cont = [0, 0, 0, 0];
-    for (const p of this.vivos) { if (!p.raiz.parent) continue; /* guardado para reuso */ p.raiz.updateWorldMatrix(true, false); this.v.setFromMatrixPosition(p.raiz.matrixWorld); this.s.center.copy(this.v).y += p.altura / 2; this.s.radius = p.altura * 1.3; const dist = this.v.distanceTo(camera.position); if (!p.externo) { p.visivel = dist < 14 || this.f.intersectsSphere(this.s); p.dentro.visible = p.visivel; } p.atualizar(dt, dist, this.vies); if (p.visivel && p.raiz.visible) cont[p.nivel]++; }
-    this.porNivel = cont;
+    for (const p of this.vivos) { if (!p.raiz.parent) continue; /* guardado para reuso */ p.raiz.updateWorldMatrix(true, false); this.v.setFromMatrixPosition(p.raiz.matrixWorld); this.s.center.copy(this.v).y += p.altura / 2; this.s.radius = p.altura * 1.3; const dist = p.dist = this.v.distanceTo(camera.position); if (!p.externo) { p.visivel = dist < 14 || this.f.intersectsSphere(this.s); p.dentro.visible = p.visivel; } p.atualizar(dt, dist, this.vies); if (p.visivel && p.raiz.visible) cont[p.nivel]++; }
+    this.porNivel = cont; this.fusao?.quadro(); esculpir();
   }
 }

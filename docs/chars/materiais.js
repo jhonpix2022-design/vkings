@@ -27,19 +27,22 @@ export class Materiais {
   constructor(ativos, ajustar = (m) => m) { this.at = ativos; this.ajustar = ajustar; this.cache = new Map(); this.env = null; }
   ambiente(env) { this.env = env; for (const m of this.cache.values()) if (m.envMap !== env) { const novo = !m.envMap !== !env; m.envMap = env; if (novo) m.needsUpdate = true; } }
   guardar(k, fn) { let m = this.cache.get(k); if (!m) { m = this.ajustar(fn()); m.envMap = this.env; this.cache.set(k, m); } return m; }
-  biblioteca(tex, cor = '#ffffff', vc = false, sufixo = '') {
+  biblioteca(tex, cor = '#ffffff', vc = false, sufixo = '', uso = '') { // uso: cada forma de desenhar (rígida, rosto, junção, bloco) tem a sua cópia, para o Three.js não trocar de programa a cada peça
     const tipo = tex.split('_')[0], [op, rep, rel] = TIPOS[tipo] || TIPOS.tecido, semMapa = tipo === 'metal' ? 0.4 : 0.85;
-    const m = this.guardar(`lib|${tex}|${cor}|${vc}|${sufixo}`, () => {
-      const m = new THREE.MeshStandardMaterial({ color: cor, vertexColors: vc, ...op }); m.name = 'PBR_' + tex; if (tipo === 'pele') { const c = m.color, l = c.r * 0.35 + c.g * 0.5 + c.b * 0.15; c.lerp(new THREE.Color(l, l, l), 0.3).multiply(PELE); } if (tipo === 'fio' && cor !== '#ffffff') { const c = m.color, k = Math.min(1, Math.max(0, (c.g - 0.1) / 0.2)); c.setRGB(c.r * (1.02 + 0.28 * k), c.g * (1 + 0.08 * k), c.b * (1 - 0.05 * k)); } // pele: menos laranja nos morenos; cabelo: o loiro na sombra não vira verde
+    const m = this.guardar(`lib|${tex}|${cor}|${vc}|${sufixo}|${uso}`, () => {
+      const m = new THREE.MeshStandardMaterial({ color: cor, vertexColors: vc, ...op }); m.name = 'PBR_' + tex; m.lib = [tex, cor, vc, sufixo]; if (tipo === 'pele') { const c = m.color, l = c.r * 0.35 + c.g * 0.5 + c.b * 0.15; c.lerp(new THREE.Color(l, l, l), 0.3).multiply(PELE); } if (tipo === 'fio' && cor !== '#ffffff') { const c = m.color, k = Math.min(1, Math.max(0, (c.g - 0.1) / 0.2)); c.setRGB(c.r * (1.02 + 0.28 * k), c.g * (1 + 0.08 * k), c.b * (1 - 0.05 * k)); } // pele: menos laranja nos morenos; cabelo: o loiro na sombra não vira verde
       m.normalScale.setScalar(sufixo === 'polido' ? 0.12 : rel); if (tipo === 'cristal') return m;
-      if (tipo === 'tecido') { const u = m.uDobras = { uDobN: { value: null }, uDobO: { value: null }, uDob: { value: 0 } }; this.mapas('dobras', 1).then((t) => { if (t?.normal && t.orm) { u.uDobN.value = t.normal; u.uDobO.value = t.orm; u.uDob.value = 0.75; } }); }
-      this.mapas(tex, rep).then((t) => { if (!t) { m.roughness = semMapa; return; } m.map = t.basecolor || null; m.normalMap = t.normal || null; if (sufixo === 'polido') m.roughness = 0.3; else { m.roughnessMap = m.metalnessMap = m.aoMap = t.orm || null; if (!t.orm && tipo !== 'olho') m.roughness = semMapa; } m.needsUpdate = true; }); return m;
+      if (tipo === 'tecido') { const u = m.uDobras = { uDobN: { value: null }, uDobO: { value: null }, uDob: { value: 0 } }; this.com('dobras', 1, (t) => { if (t?.normal && t.orm) { u.uDobN.value = t.normal; u.uDobO.value = t.orm; u.uDob.value = 0.75; } }); }
+      this.com(tex, rep, (t) => { if (!t) { m.roughness = semMapa; return; } m.map = t.basecolor || null; m.normalMap = t.normal || null; if (sufixo === 'polido') m.roughness = 0.3; else { m.roughnessMap = m.metalnessMap = m.aoMap = t.orm || null; if (!t.orm && tipo !== 'olho') m.roughness = semMapa; } m.needsUpdate = true; }); return m;
     });
     if (LUZES[tipo] && !m.luzPronta) {
       m.luzPronta = true; const antes = m.onBeforeCompile, kv = m.customProgramCacheKey(), u = m.uDobras; m.onBeforeCompile = (s, r) => { antes?.call(m, s, r); if (u) Object.assign(s.uniforms, u); s.fragmentShader = LUZES[tipo](s.fragmentShader); }; m.customProgramCacheKey = () => tipo + kv;
     }
     return m;
   }
+  com(tex, rep, f) { const k = tex; if (this.jaTem?.has(k)) f(this.jaTem.get(k)); else this.mapas(tex, rep).then((t) => { (this.jaTem ||= new Map()).set(k, t); f(t); }); } // textura já na memória entra na hora: o efeito não é preparado duas vezes
+  variante(m, uso) { const l = m.lib; return l ? this.biblioteca(...l, uso) : m; }
+  branca(m, uso) { const l = m.lib; if (!l) return null; const b = this.biblioteca(l[0], '#fffffe', true, l[3], uso); if (!b.lisa) { b.lisa = true; b.color.setRGB(1, 1, 1); } return b; } // a cor vai para os vértices e peças de cores diferentes podem ser um desenho só
   mapas(tex, rep) { return (this['_' + tex] ||= (async () => { const d = this.at.man.texturas?.[tex]; if (!d) return null; const r = {}; await Promise.all(Object.entries(d).map(async ([k, v]) => { try { const t = await this.at.pedir(v.url, 3); t.wrapS = t.wrapT = THREE.RepeatWrapping; if (!t.isCompressedTexture) t.flipY = false; t.repeat.setScalar(rep); t.anisotropy = 8; t.colorSpace = k === 'basecolor' ? THREE.SRGBColorSpace : THREE.NoColorSpace; t.needsUpdate = true; r[k] = t; } catch { /* sem este mapa */ } })); return r; })()); }
   async prontas() { await Promise.all(Object.keys(this).filter((k) => k[0] === '_').map((k) => this[k])); } // espera as texturas já pedidas
   // material do GLB: PBR_* e os nomes próprios usam a biblioteca; pele e cabelo aceitam cor; o resto fica como o artista fez

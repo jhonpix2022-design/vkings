@@ -7,7 +7,7 @@ const col = new THREE.Color();
 const h3 = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
 export function n3(x, y, z) { const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z), s = (t) => t * t * (3 - 2 * t), u = s(x - i), v = s(y - j), w = s(z - k), f = (a, b, c) => h3(i + a, j + b, k + c); return lerp(lerp(lerp(f(0, 0, 0), f(1, 0, 0), u), lerp(f(0, 1, 0), f(1, 1, 0), u), v), lerp(lerp(f(0, 0, 1), f(1, 0, 1), u), lerp(f(0, 1, 1), f(1, 1, 1), u), v), w); }
 
-export function pintar(g, c = '#ffffff', f) { const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { col.set(c); if (f) col.multiplyScalar(f(p.getX(i), p.getY(i), p.getZ(i))); col.toArray(a, i * 3); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
+export function pintar(g, c = '#ffffff', f) { const p = g.attributes.position, a = new Float32Array(p.count * 3); col.set(c); const { r, g: v, b } = col; for (let i = 0, j = 0; i < p.count; i++) { const k = f ? f(p.getX(i), p.getY(i), p.getZ(i)) : 1; a[j++] = r * k; a[j++] = v * k; a[j++] = b * k; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; }
 const plano = (g) => { const q = g.index ? g.toNonIndexed() : g; for (const k in q.attributes) if (!['position', 'normal', 'uv', 'color'].includes(k)) q.deleteAttribute(k); return q; };
 
 // viga de madeira com quinas gastas; o veio segue o lado maior e cada viga usa uma tábua da textura
@@ -42,8 +42,9 @@ export function varrer(P, L, { lados = 8, seg, cor = '#ffffff', uv = [1, 0.5], t
 export const tora = (r0, r1, len, o = {}) => varrer([[0, 0, 0], [rr(-0.02, 0.02) * len * 0.3, len / 2, rr(-0.02, 0.02) * len * 0.3], [0, len, 0]], [[r0], [(r0 + r1) / 2], [r1]], { lados: 9, seg: 3, uv: [1, 0.6], ...o });
 
 // pedra: esfera cortada por planos e gasta por ruído
+const BOLA = {};
 export function rocha(det, semente, { cortes = 9, esc = [1, 1, 1] } = {}) {
-  const g = mergeVertices(new THREE.IcosahedronGeometry(1, det).deleteAttribute('uv').deleteAttribute('normal')), p = g.attributes.position, v = new THREE.Vector3(), pl = Array.from({ length: cortes }, (_, i) => { const a = h3(semente, i, 1) * 6.28, y = h3(semente, i, 2) * 1.7 - 0.7, r = Math.sqrt(Math.max(0, 1 - y * y)); return [new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).normalize(), 0.62 + h3(semente, i, 3) * 0.28]; });
+  const g = (BOLA[det] ||= mergeVertices(new THREE.IcosahedronGeometry(1, det).deleteAttribute('uv').deleteAttribute('normal'))).clone(), p = g.attributes.position, v = new THREE.Vector3(), pl = Array.from({ length: cortes }, (_, i) => { const a = h3(semente, i, 1) * 6.28, y = h3(semente, i, 2) * 1.7 - 0.7, r = Math.sqrt(Math.max(0, 1 - y * y)); return [new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r).normalize(), 0.62 + h3(semente, i, 3) * 0.28]; });
   for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i); const s = semente * 9; v.multiplyScalar(0.86 + 0.34 * n3(v.x * 1.4 + s, v.y * 1.4, v.z * 1.4)); for (const [n, d] of pl) { const k = v.dot(n) - d; if (k > 0) v.addScaledVector(n, -k * 0.92); } v.multiplyScalar(1 + (n3(v.x * 4 + s, v.y * 4, v.z * 4) - 0.5) * 0.12 + (n3(v.x * 9, v.y * 9 + s, v.z * 9) - 0.5) * 0.05); p.setXYZ(i, v.x * esc[0], v.y * esc[1], v.z * esc[2]); }
   g.computeVertexNormals(); return pintar(plano(g), '#ffffff', (x, y) => 0.6 + 0.4 * clamp(y + 0.75));
 }
@@ -51,5 +52,5 @@ export function rocha(det, semente, { cortes = 9, esc = [1, 1, 1] } = {}) {
 export class Obra {
   constructor(cen) { this.cen = cen; this.p = new Map(); }
   por(mat, ...g) { const l = this.p.get(mat) || []; l.push(...g.flat()); this.p.set(mat, l); return this; }
-  fim(op = {}) { const G = new THREE.Group(); for (const [m, l] of this.p) { const g = mergeGeometries(l.map((x) => { const y = plano(x); if (!y.attributes.uv) y.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(y.attributes.position.count * 2), 2)); return y; })), k = new THREE.Mesh(g, m === 'pedra' ? this.cen.pedra() : m === 'terra' ? this.cen.pedra(true) : this.cen.de(m, op[m])); k.castShadow = k.receiveShadow = true; G.add(k); } return G; }
+  fim(op = {}) { const G = new THREE.Group(); for (const [m, l] of this.p) { const g = mergeGeometries(l.map((x) => { const y = plano(x); if (!y.attributes.uv) y.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(y.attributes.position.count * 2), 2)); return y; })), k = new THREE.Mesh(g, m === 'pedra' ? this.cen.pedra() : m === 'terra' ? this.cen.pedra(true) : this.cen.de(m, op[m])); k.castShadow = k.receiveShadow = k.fixo = true; G.add(k); } return G; } // fixo: pode ser juntado com os vizinhos (cenario/assentar.js)
 }

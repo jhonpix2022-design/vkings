@@ -30,7 +30,7 @@ export function erguerPortoes(G, cen, reinos) {
       r.portoes.push(q);
     }); n++;
   }
-  const quadro = W.quadro; W.quadro = (p, f) => { quadro(p, f); for (const r of reinos) if (r.portoesG) r.portoesG.visible = dist(p, r.V) < 330; };
+  for (const r of reinos) if (r.portoesG) r.portoesG.regiao = true; const quadro = W.quadro; W.quadro = (p, f) => { quadro(p, f); for (const r of reinos) if (r.portoesG) r.portoesG.visible = dist(p, r.V) < 330; };
 }
 
 // ---------- os guardas ----------

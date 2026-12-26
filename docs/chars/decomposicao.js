@@ -23,7 +23,7 @@ function material(orig, tipo, u, some) {
 export class Decomposicao {
   constructor(p, sis) { this.p = p; this.sis = sis; this.u = { value: 0, chao: { value: -1e4 } }; this.mats = new Map(); this.vt = 0; }
   em(v) { // 0 = acabou de morrer, 1 = só a ossada
-    this.u.value = v; if (v < 0.02) return; for (const m of this.p.malhas) { if (Array.isArray(m.material)) { m.material = m.material.map((x) => this.trocar(x, m)); continue; } m.material = this.trocar(m.material, m); if (m.material.userData.some && v > 0.4) m.visible = false; if (v > 0.9 && m.material.userData.tipo === 'pele') m.visible = false; } if (v > 0.45) this.ossada();
+    this.u.value = v; if (v < 0.02) return; if (!this.p.semFusao) { this.p.semFusao = true; this.p.mostrar(); } /* as peças apodrecem separadas */ for (const m of this.p.malhas) { if (Array.isArray(m.material)) { m.material = m.material.map((x) => this.trocar(x, m)); continue; } m.material = this.trocar(m.material, m); if (m.material.userData.some && v > 0.4) m.visible = false; if (v > 0.9 && m.material.userData.tipo === 'pele') m.visible = false; } if (v > 0.45) this.ossada();
   }
   trocar(m, malha) { if (m.userData?.pod) return m; let c = this.mats.get(m); if (!c) { const t = tipoDe(m, malha); c = material(m, t, this.u, t === 'olho'); c.userData.tipo = t; this.mats.set(m, c); } else for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'envMap']) if (c[k] !== m[k]) { c[k] = m[k]; c.needsUpdate = true; } return c; }
   async ossada() { // cada osso é encaixado entre as juntas deste corpo

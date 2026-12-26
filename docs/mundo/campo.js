@@ -32,7 +32,7 @@ export function erguerCampo(Rn, I, grupo, cen, W) {
     const ex = -m.lado * 4.6, ez = 1.2; if (tema.quintal) { const qg = quintal(cen, tema.quintal, (x, z) => alt(ex + x, ez + z)); qg.position.set(ex, 0, ez); g.add(qg); const p = mundo(ex, ez); boxes.push({ ...p, a: q.yaw, w: 1.1, d: tema.quintal === 'horta' ? 0.9 : 0.4, baixo: tema.quintal === 'horta' ? 0.4 : 1.1 }); posto(ex, ez + 1.4, [ex, ez], ['colhe', 'interacao', 'parado'], { prop: 'cesto' }); } else if (tema.varal) { const p = por(of.varal(cen), ex, ez, 0); boxes.push({ ...p, a: q.yaw, w: 1.4, d: 0.35 }); posto(ex, ez + 0.9, [ex, ez], ['interacao', 'cintura']); }
     const dr = mundo(m.porta.x, m.porta.z); Rn.cabanas.push({ x: dr.x, z: dr.z, yaw: q.yaw + Math.PI, cabana: { x: q.x, z: q.z, n: q.n, tema, gente: [], postos: P, porta: dr } });
   }
-  return { quadro(p) { for (const [g, q] of solto) g.visible = Math.hypot(p.x - q.x, p.z - q.z) < 185; } };
+  for (const [g] of solto) g.regiao = true; return { quadro(p) { for (const [g, q] of solto) g.visible = Math.hypot(p.x - q.x, p.z - q.z) < 185; } };
 }
 
 // ---------- quem mora ----------

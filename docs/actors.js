@@ -261,7 +261,8 @@ export class Draugr {
   }
   // materiais próprios, para piscar ao ser atingido; acompanham texturas, reflexos e malhas que chegam depois
   vestir() {
-    this.o.traverse((o) => { if (!o.isMesh || this.copias.has(o.material)) return; const s = o.material; let c = this.own.get(s); if (!c) { c = s.clone(); c.onBeforeCompile = s.onBeforeCompile; c.customProgramCacheKey = s.customProgramCacheKey; if (this.kind === 'fogo' && /pele/i.test(c.name)) c.color.set('#6e1f10'); this.own.set(s, c); this.copias.add(c); if (o.name !== 'eyes') this.mats.push(c); else this.eye = c; } o.material = c; });
+    { const p = this.o.userData.personagem; if (p && this.kind === 'fogo' && !p.semFusao) { p.semFusao = true; p.mostrar(); } } // a pele em brasa tem cor própria
+    this.o.traverse((o) => { if (!o.isMesh || o.name === 'sombra' || this.copias.has(o.material)) return; const s = o.material; let c = this.own.get(s); if (!c) { c = s.clone(); c.onBeforeCompile = s.onBeforeCompile; c.customProgramCacheKey = s.customProgramCacheKey; if (this.kind === 'fogo' && /pele/i.test(c.name)) c.color.set('#6e1f10'); this.own.set(s, c); this.copias.add(c); if (o.name !== 'eyes') this.mats.push(c); else this.eye = c; } o.material = c; });
     for (const [s, c] of this.own) { let mudou = false; for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'envMap']) if (c[k] !== s[k]) { c[k] = s[k]; mudou = true; } if (mudou) { c.roughness = s.roughness; c.metalness = s.metalness; c.needsUpdate = true; } }
   }
   die() { this.hp = 0; this.alive = false; this.state = 'dead'; this.t = 0; this.an.play('Death_C_Skeletons', { once: true, speed: 1.2, fade: 0.08 }); this.eye.emissiveIntensity = 0; if (this.gid) this.G.juntos?.morreu(this.gid); this.G.onKill(this); }
