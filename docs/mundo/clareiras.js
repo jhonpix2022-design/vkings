@@ -1,0 +1,16 @@
+// Onde ficam as cabanas da floresta e o haras de cada reino. Sorteio próprio, igual para todos, feito antes do plantio: a mata abre a clareira sem mudar o resto do mapa.
+import { SITES, soloAt, dirtAt, slopeAt } from '../world.js';
+const feitas = new Map(), P2 = Math.PI * 2;
+export function clareiras(I) {
+  if (feitas.has(I.id)) return feitas.get(I.id); let s = 7919 + Math.round(Math.abs(I.x * 13 + I.z * 7)); const rnd = () => { s = (s * 16807 + 11) % 2147483647; return s / 2147483647; };
+  const V = { x: I.vila.x, z: I.vila.z, r: I.vila.r }, [dx, dz] = I.saida, cheio = [...(I.planos || []), ...(I.id === 'hrafnvik' ? [...SITES.pyres, SITES.barrow] : [])], perigo = I.id === 'hrafnvik' ? [...SITES.pyres, SITES.barrow] : [], S = (x, z) => soloAt(I.x + x, I.z + z), L = [];
+  const borda = (x, z, r) => { let a = 99, b = -99, d = 0, e = 0; for (let k = 0; k < 13; k++) { const g = k / 12 * P2, q = k < 12 ? r : 0, X = x + Math.cos(g) * q, Z = z + Math.sin(g) * q, h = S(X, Z); a = Math.min(a, h); b = Math.max(b, h); d = Math.max(d, dirtAt(I.x + X, I.z + Z)); e = Math.max(e, slopeAt(I.x + X, I.z + Z)); } return { a, b, d, e, v: b - a }; };
+  // haras: lugar plano fora da cerca da vila, perto da estrada
+  { let m = null, mn = 1e9; const f = Math.atan2(dx, dz); for (let d = V.r + 11; d < V.r + 40; d += 2) for (let o = -1.9; o <= 1.9; o += 0.06) { const a = f + o, x = V.x + Math.sin(a) * d, z = V.z + Math.cos(a) * d, q = borda(x, z, 10.5); if (q.a < 1.5 || q.d > 0.35 || cheio.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + 16) || (I.covil && Math.hypot(I.covil.x - x, I.covil.z - z) < 42)) continue; const n = q.v * 3 + Math.abs(Math.abs(o) - 0.35) * 7 + (d - V.r) * 0.12; if (n < mn) { mn = n; m = { x, z, r: 11.5, haras: true, yaw: Math.atan2(V.x + dx * d - x, V.z + dz * d - z), v: q.v }; } }
+    if (m) L.push(m); }
+  // cabanas: longe da vila, dos acampamentos e umas das outras
+  const C = []; for (let folga = 0; folga < 3 && C.length < 5; folga++) for (let k = 0; k < 700 && C.length < 5; k++) { const x = (rnd() * 2 - 1) * 172, z = (rnd() * 2 - 1) * 172, y = rnd(); if (S(x, z) < 3 || S(x, z) > 30) continue; const q = borda(x, z, 5.2), g = borda(x, z, 8.5); if (q.a < 2.4 || q.v > 1.7 + folga * 0.7 || q.d > 0.12 || g.d > 0.4 || Math.hypot(x - V.x, z - V.z) < V.r + 24 - folga * 4 || cheio.some((c) => Math.hypot(c.x - x, c.z - z) < c.r + (perigo.includes(c) ? 24 : 26) - folga * 4) || [I.covil, I.vulcao && { ...I.vulcao, r: I.vulcao.r * 0.62 - 26 }].some((c) => c && Math.hypot(c.x - x, c.z - z) < c.r + 32) || L.some((c) => Math.hypot(c.x - x, c.z - z) < 30) || C.some((c) => Math.hypot(c.x - x, c.z - z) < 56 - folga * 8)) continue;
+    let gx = S(x + 4, z) - S(x - 4, z), gz = S(x, z + 4) - S(x, z - 4); const yaw = Math.hypot(gx, gz) > 0.35 ? Math.atan2(-gx, -gz) : Math.atan2(V.x - x, V.z - z) + (y - 0.5); C.push({ x, z, r: 7.4, yaw, n: C.length }); } // porta para o lado de baixo da encosta
+  const T = [...L, ...C].map((q) => ({ ...q, x: q.x + I.x, z: q.z + I.z, X: q.x + I.x + (q.haras ? 0 : Math.sin(q.yaw) * 3.4), Z: q.z + I.z + (q.haras ? 0 : Math.cos(q.yaw) * 3.4), R: q.haras ? 12 : 9.4 })); feitas.set(I.id, T); return T;
+}
+export const naClareira = (I, x, z, m = 0) => clareiras(I).some((q) => Math.hypot(q.X - x, q.Z - z) < q.R + m); // coordenadas do mundo

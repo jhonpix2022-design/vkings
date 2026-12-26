@@ -32,7 +32,7 @@ export class Cidade extends Vila {
 
   // ---------- rei, guarda e povo ----------
   escolher(n, ja) {
-    if (this.fes && !n.cacador && n.fase !== 'lei' && !(n.guarda && !n.escolta) && this.lugarFesta(n)) return;
+    if (n.campo) return this.G.campo.escolher(this, n, ja); if (this.fes && !n.cacador && n.fase !== 'lei' && !(n.guarda && !n.escolta) && this.lugarFesta(n)) return;
     if (this.G.lida?.escolher(this, n, ja)) return; n.plano = null; if (n.rua && this.G.rua?.escolher(this, n, ja)) return; if (n.rei) return this.agenda(n, ja); if (n.conselheiro) return this.intriga(n, ja);
     if (n.trab && !n.guarda && n.trab !== 'livre' && String(n.trab).startsWith('n_') && (ja || n.turno % 4 !== 3)) { n.turno = (n.turno || 0) + 1; const p = this.postos.find((q) => q.tipo === n.trab && (!q.dono || q.dono === n)); if (p) return this.tomarPosto(n, p, rr(80, 150), ja); }
     if (n.livre && R() < 0.72) { const l = this.postos.filter((q) => ['taberna', 'treino', 'ajudante'].includes(q.tipo) && !q.dono); if (l.length) { const t = l.filter((q) => q.tipo === 'taberna'); return this.tomarPosto(n, sort(t.length && R() < 0.75 ? t : l), rr(35, 80), ja); } }

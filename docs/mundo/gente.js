@@ -53,7 +53,7 @@ export class Reino extends Cidade {
     for (const n of this.npcs) { const f = POR_ID.get(n.id), k = f.pecas.corpo + (n.guarda || n.cacador ? f.estilo : ''); if (feito.has(k)) continue; feito.add(k); const p = await this.sis.criar(n.id, { nivel: 2 }); this.vestiu(n, p); for (const a of [...ACOES_VILA, ...(n.cacador ? ['mira', 'puxa'] : [])]) { await p.preparar(a); } this.guardar(n.id, p); await new Promise((ok) => setTimeout(ok, 0)); } this.pronta = true;
   }
   escolher(n, ja) {
-    if (n.cacador) return this.jornada(n, ja); super.escolher(n, ja);
+    if (n.cacador && !n.campo) return this.jornada(n, ja); super.escolher(n, ja);
   }
 
   // ---------- caçadores: rastreiam, tocaiam, atiram, recolhem e voltam para o fogo ----------
@@ -64,7 +64,7 @@ export class Reino extends Cidade {
   }
   irPara(n, x, z, corre) { if (n.cacador || Math.hypot(x - this.centro.x, z - this.centro.z) > (this.r.alcance || 49) - 1 || Math.hypot(n.x - this.centro.x, n.z - this.centro.z) > (this.r.alcance || 49) - 1) { n.cam = [[x, z]]; n.corre = !!corre; n.travado = 0; } else super.irPara(n, x, z, corre); }
   decidir(n) {
-    if (!n.cacador || ['foge', 'caido', 'lei'].includes(n.fase)) return super.decidir(n); const { G } = this, t = this.t, fa = G.fauna; if (!fa) return super.decidir(n);
+    if (!n.cacador || n.campo || ['foge', 'caido', 'lei'].includes(n.fase)) return super.decidir(n); const { G } = this, t = this.t, fa = G.fauna; if (!fa) return super.decidir(n);
     const fera = fa.perto(n, 24, (b) => b.alive && b.estado === 'ataca' && (b.alvo === n || b.alvo === G.pl)); if (fera && n.fase !== 'luta') { this.soltar(n); n.fase = 'luta'; n.presa = fera; n.cam = null; n.g = null; n.tiroT = t + 0.5; this.dizer(n, fera.esp === 'urso' ? CACA.perigo[0] : fera.esp === 'lobo' ? CACA.perigo[2] : CACA.perigo[1], { prio: 2, humor: -1 }); return; }
     const p = n.presa, d = p ? dist(p, n) : 0;
     if (n.fase === 'luta') { if (!p?.alive || d > 45 || p.estado !== 'ataca') { n.fase = 'livre'; n.ate = t + 1.5; n.mira2 = null; if (p && !p.alive) this.dizer(n, sort(CACA.acerta), { prio: 1 }); n.presa = null; return; } if (d < 5.5 && t > (n.recuo || 0)) { n.recuo = t + 1.2; const a = rumoDe(p, n) + rr(-0.5, 0.5); n.mira2 = null; this.irPara(n, n.x + Math.sin(a) * 7, n.z + Math.cos(a) * 7, true); } else if (!n.cam) this.apontar(n, p, 0.75); return; }

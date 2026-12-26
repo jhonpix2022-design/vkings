@@ -1,0 +1,44 @@
+// Cabanas de toras da floresta. Frente (porta) para +Z; alt(x, z) devolve a altura do chão no referencial da cabana.
+import * as THREE from 'three';
+import { Obra, viga, mover, tora, varrer, rocha, pintar, rr, n3 } from './formas.js';
+import { telhado, lampiao } from './cidade.js'; import { janela, porta, texturas } from './burgo.js'; import { barril, dragao, escudo, CORES } from './obras.js';
+const PI = Math.PI, ESCURA = '#a39787', CLARA = '#dccdb8', TORA = ['#b79a78', '#a98b69', '#c2a684', '#9c8062'];
+const corpos = new Map();
+function corpo(cen, n) { // tudo que não toca o chão: uma malha por modelo, repetida em todas as cabanas iguais
+  const k = n % 3 + (n % 2) * 3 + n % 4 * 6; if (corpos.has(k)) return corpos.get(k).clone(); const o = new Obra(cen), y = 0, H = 9 * 0.262, teto = ['palha', 'telha', 'palha'][n % 3]; const w = [2.9, 2.6, 3.2][n % 3], d = [2.3, 2.2, 2.4][n % 3], r = 0.145, passo = 0.262, N = 9, px = [0.7, -0.6, 0][n % 3], vao = 0.62, h0 = N * passo + 0.1, h1 = h0 + [1.75, 2.25, 1.6][n % 3], lx = px > 0 ? -1 : 1, cx = px > 0 ? w * 0.55 : -w * 0.55, cz = -0.7;
+  // toras cruzadas nos cantos, com a porta aberta na parede da frente
+  const deitada = (x0, x1, h, z, eixo) => { const L = x1 - x0; if (L < 0.12) return; const q = r * rr(0.93, 1.05), g = tora(q, q * rr(0.88, 1), L, { lados: 9, seg: 2, cor: TORA[(rr(0, 1) * 4) | 0], tampa: true }); if (eixo) g.rotateX(PI / 2).translate(z, h, x0); else g.rotateZ(-PI / 2).translate(x0, h, z); o.por('casca', g); };
+  const jx = px > 0 ? -1.25 : px < 0 ? 1.15 : 1.95, jv = 0.48, jy = [1.0, 1.9];
+  for (let i = 0; i < N; i++) { const h = y + r + i * passo, s = 0.32; deitada(-w - s, w + s, h, -d); if (h - y < 2.12) { const cortes = [[px - vao, px + vao], ...(h - y > jy[0] && h - y < jy[1] ? [[jx - jv, jx + jv]] : [])].sort((a, b) => a[0] - b[0]); let x = -w - s; for (const [a, b] of cortes) { deitada(x, a, h, d); x = b; } deitada(x, w + s, h, d); } else deitada(-w - s, w + s, h, d); for (const q of [-w, w]) { const jan = h - y > jy[0] && h - y < jy[1] && q === (px > 0 ? -w : w); if (jan) { deitada(-d - s, -0.5, h + passo / 2, q, 1); deitada(0.5, d + s, h + passo / 2, q, 1); } else deitada(-d - s, d + s, h + passo / 2, q, 1); } }
+  for (let k = 0; k < N; k++) for (const z of [-d, d]) o.por('palha', mover(viga(0.02, 0.02, 0.02), 0, y + k * passo, z)); // musgo mínimo entre as toras
+  const L = []; porta(L, px, { w: 1.12, h: 2.02, cor: ['#6d4a30', '#4f5a3a', '#6a3326'][n % 3] }); janela(L, jx, 0.98, 0.86, 0.86, { folhas: true, cor: ['#7a3b28', '#4d6a5c', '#8a6a35'][n % 3], flor: n % 2 === 0 }); for (const [m, g] of L) o.por(m, g.translate(0, y - 0.12, d + 0.03)); { const J = [], q = px > 0 ? -1 : 1; janela(J, 0, 0.98, 0.9, 0.86, { folhas: true, cor: '#6a5640' }); for (const [m, g] of J) o.por(m, g.rotateY(q * PI / 2).translate(q * (w + 0.04), y - 0.02, 0)); }
+  for (const x of [px - vao - 0.02, px + vao + 0.02]) o.por('tabua', mover(viga(0.13, 2.2, 0.36, { cor: CLARA, q: 0.03 }), x, y + 1.06, d)); o.por('tabua', mover(viga(vao * 2 + 0.4, 0.16, 0.38, { cor: CLARA, q: 0.03 }), px, y + 2.18, d));
+  // empenas de tábuas e telhado
+  for (const s of [-1, 1]) for (let z = -d + 0.12; z < d; z += 0.25) { const a = Math.max(0.04, (h1 - h0) * (1 - Math.abs(z) / (d + 0.5)) ** 0.9 - 0.04 - (Math.abs(z) > d - 0.3 ? 0.12 : 0)); o.por('tabua', mover(viga(0.07, a + 0.2, 0.245, { cor: rr(0, 1) < 0.3 ? '#8b7a67' : ESCURA }), s * w, H + a / 2, z)); }
+  telhado(o, teto, { w, d, h0, h1, y, dragoes: n % 3 === 1, cor: '#8f7d6b' }); if (teto === 'palha') for (let k = 0; k < 9; k++) { const x = rr(-w, w), s = k % 2 ? 1 : -1, t = rr(0.15, 0.7); o.por('palha', pintar(rocha(2, k * 7 + n * 31).scale(rr(0.25, 0.6), 0.07, rr(0.2, 0.42)).rotateX(s * 0.62).translate(x, y + h0 + (h1 - h0) * t ** 0.9 + 0.3, s * (d + 0.5) * (1 - t)), '#9dbb5e')); }
+  // chaminé de pedra
+  const topo = y + h1 + 0.75; for (let h = y + h0 + 0.3, k = 0; h < topo; h += 0.27, k++) for (let i = 0; i < 6; i++) { const a = i / 6 * 6.283 + k * 0.5; o.por('pedra', rocha(1, i * 3 + k * 5 + n).scale(0.24, 0.17, 0.2).translate(cx + Math.cos(a) * 0.24, h, cz + Math.sin(a) * 0.24)); }
+  if (n % 3 === 2) { o.por('casca', mover(tora(0.09, 0.09, 3.7, { lados: 8, seg: 2 }).rotateZ(-PI / 2), -1.85, y + 2.38, d + 1.5)); for (let x = -1.7; x < 1.75; x += 0.27) o.por('tabua', mover(viga(0.265, 0.05, 1.75, { cor: rr(0, 1) < 0.4 ? '#8b7a67' : ESCURA }), x, y + 2.52, d + 0.85, 0.09)); }
+  lampiao(o, px + (px > 0 ? 1 : px < 0 ? -1 : -1) * 0.95, y + 1.75, d + 0.3); if (n % 2) escudo(o, px - lx * 1.25, y + 1.5, d + 0.2, 0.36, CORES[n % 4]);
+  // chifres de cervo sobre a porta
+  for (const s of [-1, 1]) { o.por('casca', pintar(varrer([[px + s * 0.03, y + 2.32, d + 0.2], [px + s * 0.2, y + 2.4, d + 0.32], [px + s * 0.34, y + 2.62, d + 0.34], [px + s * 0.3, y + 2.86, d + 0.32]], [[0.026], [0.024], [0.018], [0.006]], { lados: 6, seg: 8 }), '#e6d8bc'), pintar(varrer([[px + s * 0.24, y + 2.45, d + 0.32], [px + s * 0.44, y + 2.52, d + 0.36], [px + s * 0.5, y + 2.66, d + 0.38]], [[0.018], [0.014], [0.005]], { lados: 5, seg: 5 }), '#e6d8bc')); }
+  const g = o.fim(); corpos.set(k, g); return g.clone();
+}
+export function cabana(cen, alt, n = 0) {
+  texturas(cen); const o = new Obra(cen); const w = [2.9, 2.6, 3.2][n % 3], d = [2.3, 2.2, 2.4][n % 3], passo = 0.262, N = 9, px = [0.7, -0.6, 0][n % 3], vao = 0.62, h0 = N * passo + 0.1, h1 = h0 + [1.75, 2.25, 1.6][n % 3], lx = px > 0 ? -1 : 1, cx = px > 0 ? w * 0.55 : -w * 0.55, cz = -0.7; const fr = Math.max(alt(0, d + 0.4), alt(-1, d), alt(1, d)), y = fr + 0.24, topo = y + h1 + 0.75, caixas = [[0, 0, w + 0.2, d + 0.2]], pilares = [];
+  // alicerce de pedra até o chão mais baixo
+  for (const [ax, az, bx, bz] of [[-w, -d, w, -d], [-w, d, w, d], [-w, -d, -w, d], [w, -d, w, d]]) { const L = Math.hypot(bx - ax, bz - az), k = Math.round(L / 0.52); for (let i = 0; i <= k; i++) { const x = ax + (bx - ax) * i / k, z = az + (bz - az) * i / k; for (let h = y - 0.1; h > alt(x, z) - 0.32; h -= 0.36) o.por('pedra', rocha(1, x * 5 + z * 9 + h).scale(0.36, 0.24, 0.3).translate(x + rr(-0.04, 0.04), h - 0.04, z)); } }
+  // degraus
+  const deg = Math.max(1, Math.round((y - alt(px, d + 1)) / 0.2)); for (let k = 0; k < deg; k++) { const z = d + 0.42 + k * 0.32, h = y - 0.14 - k * 0.2; if (h < alt(px, z) - 0.02) break; o.por('pedra', pintar(new THREE.BoxGeometry(1.35 + k * 0.12, 0.8, 0.44).toNonIndexed(), '#a8a49a', (a, b, c) => 0.8 + 0.4 * n3(a * 5, b * 5, c * 5 + k)).translate(px, h - 0.35, z)); } const zp = d + 0.75 + deg * 0.3;
+  // alpendre: esteios e telheiro sobre a porta
+  if (n % 3 === 2) { for (const x of [-1.5, 1.5]) { const b = alt(x, d + 1.5) - 0.2; o.por('casca', tora(0.1, 0.085, y + 2.35 - b, { lados: 9, seg: 2 }).translate(x, b, d + 1.5)); pilares.push([x, d + 1.5]); } }
+  // pilha de lenha na lateral, barril, lampião e um escudo velho na parede
+  const X = lx * (w + 0.75); for (let c = 0; c < 4; c++) for (let k = 0; k < 7 - c; k++) { const z = -1.1 + k * 0.26 + c * 0.13, b = alt(-X, z); o.por('casca', mover(tora(0.12, 0.11, 0.62, { lados: 7, seg: 1, cor: TORA[(k + c) % 4] }).rotateZ(-PI / 2), -X - 0.31, b + 0.12 + c * 0.21, z)); } caixas.push([-X, -0.3, 0.36, 1, 1]); barril(o, lx * (w - 0.35), alt(lx * (w - 0.35), d + 0.55), d + 0.55, 0.85); pilares.push([lx * (w - 0.35), d + 0.55]);
+  const g = o.fim(), c = corpo(cen, n); c.position.y = y; g.add(c); return { g, w, d, y, porta: { x: px, z: zp }, caixas, pilares, fumo: { x: cx, y: topo + 0.1, z: cz }, luz: { x: px, y: y + 1.7, z: d + 0.7 }, lado: lx };
+}
+// canteiro de ervas ou colmeias: o que diferencia a casa de cada um
+export function quintal(cen, tipo, alt) {
+  const o = new Obra(cen); if (tipo === 'horta') { for (const s of [-1, 1]) for (const [vw, vd, x, z] of [[2, 0.12, 0, s * 0.8], [0.12, 1.6, s, 0]]) o.por('casca', mover(viga(vw, 0.22, vd, { cor: ESCURA }), x, alt(x, z) + 0.08, z)); for (let i = 0; i < 4; i++) for (let k = 0; k < 6; k++) { const x = -0.75 + k * 0.3, z = -0.55 + i * 0.36, y = alt(x, z); for (let j = 0; j < 3; j++) o.por('palha', pintar(varrer([[x, y, z], [x + rr(-0.06, 0.06), y + 0.16, z + rr(-0.06, 0.06)], [x + rr(-0.16, 0.16), y + rr(0.24, 0.36), z + rr(-0.16, 0.16)]], [[0.012], [0.03, 0.012], [0.004]], { lados: 4, seg: 3 }), i % 2 ? '#6fa23c' : '#8bb85a')); } }
+  if (tipo === 'colmeia') for (let k = 0; k < 3; k++) { const x = -0.9 + k * 0.9, y = alt(x, 0); o.por('tabua', mover(viga(0.6, 0.08, 0.6, { cor: CLARA }), x, y + 0.5, 0)); for (const s of [-1, 1]) o.por('tabua', mover(viga(0.08, 0.55, 0.5, { cor: ESCURA }), x + s * 0.22, y + 0.24, 0)); for (let i = 0; i < 6; i++) { const t = new THREE.TorusGeometry(0.23 * Math.cos(i / 6 * 1.35), 0.055, 7, 18).toNonIndexed().rotateX(PI / 2).translate(x, y + 0.59 + i * 0.075, 0); o.por('palha', pintar(t, '#e8c679')); } }
+  return o.fim();
+}

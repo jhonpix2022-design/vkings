@@ -1,4 +1,5 @@
 // Mundo: relevo, céu, mar, grama, floresta, vila, barco e fogueiras rúnicas.
+import { naClareira } from './mundo/clareiras.js';
 import * as THREE from 'three';
 import { materialSolo } from './cenario/materiais.js'; import { Floresta, capim } from './cenario/plantas.js';
 import * as obras from './cenario/obras.js';
@@ -300,14 +301,15 @@ function scatter(scene, cen) {
     const birch = h < 13 && noise(x * 0.03 + 90, z * 0.03) > 0.25 && rnd() < 0.75;
     const snowy = smooth(22, 34, h);
     place(birch ? 2 : rnd() < 0.5 ? 0 : 1, x, z, rr(0.72, 1.35), birch ? [rr(0.85, 1.2), rr(0.7, 1.05), rr(0.6, 1)] : [lerp(rr(0.8, 1.25), 3, snowy), lerp(rr(0.85, 1.2), 2.6, snowy), lerp(rr(0.8, 1.1), 3.4, snowy)]);
-    addCircle(x, z, birch ? 0.25 : 0.38);
+    if (naClareira(ILHAS[0], x, z)) T.at(-1).fora = true; else addCircle(x, z, birch ? 0.25 : 0.38);
   }
   for (let i = 0; i < 520; i++) {
     const x = rr(-215, 215), z = rr(-215, 215), h = heightAt(x, z);
     if (h < -2 || dirtAt(x, z) > 0.1 || !far(x, z, 0)) continue;
     const s = rnd() < 0.18 ? rr(1.4, 2.9) : rr(0.25, 0.9), g = rr(0.75, 1.1);
-    place(3, x, z, s, [g, g, g]); if (s > 0.6) addCircle(x, z, s * 0.92);
+    place(3, x, z, s, [g, g, g]); if (naClareira(ILHAS[0], x, z)) T.at(-1).fora = true; else if (s > 0.6) addCircle(x, z, s * 0.92);
   }
+  for (let i = T.length; i--;) if (T[i].fora) T.splice(i, 1); // clareiras das cabanas e do haras
   // sombra das copas: escurece o chão, troca grama por folhas e abafa o capim
   for (const t of T) { const R = t.kind === 3 ? t.s * 1.5 : t.kind === 2 ? 2.8 * t.s : 3.6 * t.s, f = t.kind === 3 ? (t.s > 0.6 ? 0.5 : 0) : t.kind === 2 ? 0.45 : 0.75; sombra(t.x, t.z, R, f); }
   return new Floresta(scene, cen, T.filter((t) => t.kind < 3), T.filter((t) => t.kind === 3), soloAt);
