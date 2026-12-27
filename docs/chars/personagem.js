@@ -75,8 +75,10 @@ export class Personagem {
   comprimento(slot) { const y = this.caixa(slot).max.y; return y > 0 ? y : 0.6; }
   assentar(slot) { const s = this.sup?.[slot]; if (!s || this.caido) return; const a = this.alvoDe(slot); a.pai.add(s.g); s.g.position.copy(a.p); s.g.quaternion.copy(a.q); s.g.scale.setScalar(1); s.de = null; }
   mover(k) { const e = k * k * (3 - 2 * k); for (const slot in this.sup) { const s = this.sup[slot]; if (!s.de) continue; if (k >= 1) { this.assentar(slot); continue; } s.g.position.lerpVectors(s.de.p, s.a.p, e); if (slot === 'mao_e' && this.guardado) s.g.position.x += Math.sin(k * Math.PI) * 0.16; s.g.quaternion.slerpQuaternions(s.de.q, s.a.q, e); s.g.scale.setScalar(1); } }
-  punho(arco) { for (const [l, s] of [['L', 'mao_e'], ['R', 'mao_d']]) fecharMao(this.rig, l, arco || (this.pecas.has(s) && !this.solto(s)) ? 1 : this.aberta ? 0.3 : 0.78); }
-  gestoDaMao(nome) { const a = /acena|calma|fora|aponta|palma|aquece|conversa|conta|nada|boia|reveren/i.test(nome || ''); if (a === !!this.aberta) return; this.aberta = a; this.punho(); } // mão aberta só nos gestos; andando, dedos relaxados // mãos fechadas só em volta do que seguram
+  punho(arco, alvo) { for (const [l, s] of [['L', 'mao_e'], ['R', 'mao_d']]) { const pega = arco || (this.pecas.has(s) && !this.solto(s)); fecharMao(this.rig, l, 1, pega ? null : this.maoModo || 'solta', alvo); } if (!alvo) this.dedosT = 0; }
+  gestoDaMao(nome) { // andando, dedos relaxados; correndo, punho frouxo; mão aberta só nos gestos. Os dedos passam de uma pose à outra sem salto
+    const m = /acena|calma|fora|aponta|palma|aquece|conversa|conta|nada|boia|reveren/i.test(nome || '') ? 'aberta' : /corr|dispara|running/i.test(nome || '') ? 'corre' : 'solta'; if (m === (this.maoModo || 'solta')) return; this.maoModo = m; this.punho(false, this.dedos = []); this.dedosT = 0.25;
+  }
   recolher(sim, ja) { // armas e escudo guardados no corpo (sim) ou em punho; ja: sem o movimento
     if (this.caido || !!this.guardado === !!sim) return false; this.guardado = !!sim; const e = this.estilo.replace(/_l$/, ''); this.estilo = sim && ESTILOS[e + '_l'] ? e + '_l' : e; this.punho();
     for (const slot in this.sup) { const s = this.sup[slot], a = this.alvoDe(slot); if (ja || !this.visivel) { this.assentar(slot); continue; } if (a.pai === s.g.parent) continue; a.pai.attach(s.g); s.a = a; s.de = { p: s.g.position.clone(), q: s.g.quaternion.clone() }; this.supT = 0; } return true;
@@ -124,7 +126,7 @@ export class Personagem {
     if (this.atual === a && repetir) { a.timeScale = vel; return a; } const p = this.atual; a.reset().setLoop(repetir ? THREE.LoopRepeat : THREE.LoopOnce); a.clampWhenFinished = !repetir; a.timeScale = vel; a.setEffectiveWeight(1).play(); if (p && p !== a) p.crossFadeTo(a, fade, false); this.atual = a; return a;
   }
   atualizar(dt, dist, vies = 1) { // troca de LOD com folga de 12% (evita piscar) e animação menos frequente ao longe
-    const d = dist / vies / Math.max(1, this.altura / 1.8); let n = 0; while (n < 3 && d > DIST[n] * (this.nivel > n ? 0.88 : 1)) n++; this.lod(n); if (this.supT < 1) { this.supT = Math.min(1, this.supT + dt / 0.28); this.mover(this.supT); } if (this.largando) this.soltando(dt); if (this.externo) return;
+    const d = dist / vies / Math.max(1, this.altura / 1.8); let n = 0; while (n < 3 && d > DIST[n] * (this.nivel > n ? 0.88 : 1)) n++; this.lod(n); if (this.supT < 1) { this.supT = Math.min(1, this.supT + dt / 0.28); this.mover(this.supT); } if (this.largando) this.soltando(dt); if (this.dedosT > 0) { const k = Math.min(1, dt / this.dedosT); for (const [o, q] of this.dedos) o.quaternion.slerp(q, k); this.dedosT -= dt; } if (this.externo) return;
     this.resto += dt; if (!this.visivel) return; const cada = [1, 1, 2, 4][n]; if (++this.salto % cada) return; this.vida?.antes(); this.mx.update(this.resto); if (this.vida && n < 3) { this.vida.modo = this.querer === 'morte' ? 'chao' : n < 2 && !SENTA.test(this.querer) ? 'pe' : null; this.vida.depois(this.resto, this.raiz.rotation.y, this.raiz.position, dist < 9); } this.resto = 0;
   }
   descartar() { this.morto = true; this.sis.fusao?.despir(this); this.mx.stopAllAction(); for (const p of new Set([...this.pecas.values()].map((x) => x.modelo))) p.sair(this); for (const s of this.esqs.values()) s.dispose(); this.raiz.removeFromParent(); this.sis.vivos.delete(this); }

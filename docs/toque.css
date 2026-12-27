@@ -51,3 +51,10 @@ section#obra .vila{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,
 @media(max-width:600px){section#obra .vila{grid-template-columns:1fr}section#obra .mats{gap:18px}.touch #planta{flex-wrap:wrap;width:min(92vw,380px);left:auto;right:12px;translate:none;bottom:calc(var(--b) + var(--u)*2.4)}#planta p{flex:1 0 100%}}
 @media(max-height:500px){section#obra{gap:8px;padding-block:12px}section#obra>small{display:none}section#obra h2{font-size:30px;margin:0}section#obra .mats{position:absolute;top:12px;right:max(24px,env(safe-area-inset-right));gap:20px}section#obra .mats small{font-size:13px}section#obra .mats b{font-size:20px}section#obra>.itens{margin-top:12px}section#obra .itens>button{min-height:58px}}
 section#obra .vila .povo{grid-column:1/-1;font-size:16px;color:var(--dim);margin:0}section#obra .vila .povo:empty{display:none}
+
+/* controle */
+.ctl,.controle .keys.pc{display:none}.controle .ctl{display:inline-block}.controle .keys.ctl{display:grid}
+.controle #touch,.controle .mob,.controle #trato .ex kbd{display:none}.touch.controle #ask kbd,.touch.controle #trato p kbd{display:inline-block}.touch.controle #trato p::before{content:none}
+.controle .screen :is(button,input,a,summary):focus{outline:3px solid var(--gold);outline-offset:3px}
+.controle #trato .ex button.foco{outline:3px solid var(--gold);outline-offset:2px}
+#botoes{z-index:9;background:#070b10f2}#botoes .qual{font-size:30px;font-weight:800;color:var(--gold)}

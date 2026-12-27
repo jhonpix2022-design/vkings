@@ -102,10 +102,19 @@ export function converter(clip, org, dst) { // reescreve o clipe do esqueleto or
   return new THREE.AnimationClip(clip.name, clip.duration, tr).optimize();
 }
 const JUNTA = 0.12; // o indicador encosta nos outros dedos
-// Fecha os dedos em volta do cabo da arma (modelos com dedos articulados)
-export function fecharMao(rig, lado, k = 1) {
-  const mao = rig.mapa.get('hand' + lado); if (!mao) return; const d = rig.dedos(lado), z = d ? d.i.clone().sub(d.m).normalize() : new THREE.Vector3(0, 0, 1);
-  mao.traverse((o) => { if (o === mao || !DEDO.test(o.name) || !rig.local.has(o)) return; const pol = /thumb/i.test(o.name), pai = rig.mundo.get(o.parent), r = Q().setFromAxisAngle(z, (lado === 'L' ? -1 : 1) * (pol ? 0.45 : 1.05) * k); if (!pol && /index1/i.test(o.name) && d) r.premultiply(Q().setFromAxisAngle(d.m.clone().sub(d.mao).normalize().cross(z).normalize(), JUNTA * (lado === 'L' ? 1 : -1))); o.quaternion.copy(rig.local.get(o)).premultiply(pai.clone().invert().multiply(r).multiply(pai)); });
+// Fecha os dedos em volta do cabo da arma (modelos com dedos articulados). modo: 'solta' (andando), 'corre' (punho frouxo) ou 'aberta' (gestos); sem modo, aperta o cabo
+const FOLGADA = { solta: 0.9, corre: 2.15, aberta: 0.38 }, CURVA = [0.42, 0.62, 0.4], DEDOS = ['index', 'middle', 'ring', 'pinky'];
+export function fecharMao(rig, lado, k = 1, modo = null, alvo = null) {
+  const mao = rig.mapa.get('hand' + lado); if (!mao) return; const d = rig.dedos(lado), z = d ? d.i.clone().sub(d.m).normalize() : new THREE.Vector3(0, 0, 1), s = lado === 'L' ? -1 : 1, livre = d && modo && FOLGADA[modo];
+  mao.traverse((o) => {
+    if (o === mao || !DEDO.test(o.name) || !rig.local.has(o)) return; const pol = /thumb/i.test(o.name), pai = rig.mundo.get(o.parent), r = Q();
+    if (!livre) { r.setFromAxisAngle(z, s * (pol ? 0.45 : 1.05) * k); if (!pol && /index1/i.test(o.name) && d) r.premultiply(Q().setFromAxisAngle(d.m.clone().sub(d.mao).normalize().cross(z).normalize(), JUNTA * (lado === 'L' ? 1 : -1))); }
+    else { let n = 0; for (let x = o.parent; x && x !== mao; x = x.parent) if (DEDO.test(x.name)) n++;
+      const f = d.m.clone().sub(d.mao).normalize();
+      if (pol) { if (n === 0) { let p = o; while (p.children.some((c) => DEDO.test(c.name))) p = p.children.find((c) => DEDO.test(c.name)); const t = rig.pos.get(p).clone().sub(rig.pos.get(o)).normalize(), palma = f.clone().applyAxisAngle(z, s * Math.PI / 2), quer = f.clone().addScaledVector(palma, 0.28 + 0.22 * livre).addScaledVector(z, 0.3 - 0.12 * livre).normalize(); r.slerp(Q().setFromUnitVectors(t, quer), modo === 'aberta' ? 0.3 : 0.62); } else r.setFromAxisAngle(z, s * 0.16 * livre); } // polegar encostado no indicador, não aberto em garra
+      else { const i = Math.max(0, DEDOS.findIndex((x) => o.name.toLowerCase().includes(x))); r.setFromAxisAngle(z, s * CURVA[Math.min(2, n)] * livre * (0.84 + i * 0.11)); if (n === 0) { const rumo = (x) => { const c = x?.children.find((q) => DEDO.test(q.name) && rig.pos.has(q)); return c && rig.pos.get(c).clone().sub(rig.pos.get(x)).normalize(); }, eu = rumo(o); let meio = null; mao.traverse((x) => { if (!meio && /middle/i.test(x.name)) meio = rumo(x); }); if (eu && meio) r.multiply(Q().slerp(Q().setFromUnitVectors(eu, meio.clone().addScaledVector(z, (1 - i) * 0.05).normalize()), 0.9)); } } } // dedos juntos: a pose de repouso é espalmada
+    const q = rig.local.get(o).clone().premultiply(pai.clone().invert().multiply(r).multiply(pai)); if (alvo) alvo.push([o, q]); else o.quaternion.copy(q);
+  });
 }
 
 export class Acervo {

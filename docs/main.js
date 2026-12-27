@@ -13,7 +13,7 @@ import { prepararElenco } from './chars/integracao.js';
 import { Atmosfera } from './cenario/atmosfera.js';
 import { Monitor } from './chars/monitor.js';
 import { erguer } from './mundo/reinos.js';
-import { Mundo, PAINEIS } from './mundo/mundo.js';
+import { Controle } from './controle.js'; import { Mundo, PAINEIS } from './mundo/mundo.js';
 import { Contas, temSaga } from './mundo/conta.js';
 import { aquecer, compilar } from './cenario/preparo.js'; import { FOLGA } from './chars/fusao.js';
 import { assentarMundo } from './cenario/assentar.js';
@@ -67,7 +67,7 @@ function avisarPlaca() { // o mais comum em computador com placa boa: o navegado
 
 // ---------- entrada ----------
 const keys = new Set(), press = {};
-const input = { arco: false, ax: 0, ay: 0, dir: 0, mag: 1, moving: false, sprint: false, block: false, sx: 0, sy: 0, take(k) { if (press[k] > performance.now()) { press[k] = 0; return true; } return false; } };
+const input = { arco: false, ax: 0, ay: 0, dir: 0, mag: 1, moving: false, sprint: false, block: false, sx: 0, sy: 0, cx: 0, cy: 0, cs: false, lento: false, take(k) { if (press[k] > performance.now()) { press[k] = 0; return true; } return false; } };
 const hit = (k) => { press[k] = performance.now() + 420; };
 const cam = { yaw: 0, pitch: 0.2, dist: 5.6, d: 5.6, at: new THREE.Vector3(), shake: 0, fov: 58 };
 const look = (dx, dy, k = 0.0024) => { cam.yaw -= dx * k; cam.pitch = clamp(cam.pitch + dy * k, -0.5, 1.25); cam.mexeu = G.time; };
@@ -76,7 +76,7 @@ addEventListener('keydown', (e) => {
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { if (e.code === 'Escape') e.target.blur(); return; }
   if (G.mode === 'play' && ['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);
   if (PAINEIS.includes(G.mode)) { if (['Escape', 'KeyE', 'KeyM', 'KeyP', 'KeyC', 'KeyI', 'KeyT', 'KeyB'].includes(e.code)) { e.preventDefault(); G.mundo.fechar(); } return; } if (e.code === 'KeyF') input.arco = true; if (e.code === 'KeyM') hit('mapa'); if (e.code === 'KeyC') hit('bando'); if (e.code === 'KeyT') { e.preventDefault(); hit('amigos'); } if (e.code === 'KeyH') hit('cavalo'); if (e.code === 'KeyI') hit('mochila'); { const d = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (d) hit('op' + d[1]); }
-  if (e.code === 'F3') { e.preventDefault(); $('#perf').hidden = !$('#perf').hidden; } if (e.code === 'Space') hit('jump'); if (e.code === 'KeyQ') hit('dodge'); if (e.code === 'KeyE') hit('use'); if (e.code === 'KeyR') hit(G.construcao?.planta ? 'gira' : 'prov'); if (e.code === 'KeyB') hit('obra'); if (e.code === 'KeyJ') hit('attack'); if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') pause();
+  if (e.code === 'F3') { e.preventDefault(); $('#perf').hidden = !$('#perf').hidden; } if (e.code === 'Space') hit('jump'); if (e.code === 'KeyQ') hit('dodge'); if (e.code === 'KeyX' && G.mode === 'play') { input.lento = !input.lento; hud.nota(input.lento ? 'Andando devagar' : 'Passo normal', true); } if (e.code === 'KeyE') hit('use'); if (e.code === 'KeyR') hit(G.construcao?.planta ? 'gira' : 'prov'); if (e.code === 'KeyB') hit('obra'); if (e.code === 'KeyJ') hit('attack'); if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') pause();
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyF') input.arco = false; }); addEventListener('blur', () => { keys.clear(); input.block = input.arco = false; });
 const cv = $('#c'); addEventListener('contextmenu', (e) => e.preventDefault());
@@ -84,7 +84,7 @@ cv.addEventListener('mousedown', (e) => { if (touch || G.mode !== 'play') return
 addEventListener('mouseup', (e) => { if (e.button === 2) input.block = false; if (e.button === 1) input.arco = false; });
 addEventListener('mousemove', (e) => { if (touch || G.mode !== 'play') return; if (document.pointerLockElement || free) look(clamp(e.movementX, -180, 180), clamp(e.movementY, -180, 180)); const f = e.clientX / innerWidth; edge = free ? (f > 0.93 ? 1 : f < 0.07 ? -1 : 0) : 0; });
 addEventListener('wheel', (e) => { if (G.mode === 'play') cam.dist = clamp(cam.dist + Math.sign(e.deltaY) * 0.6, 3, 10); }, { passive: true });
-function lock() { if (touch) return; const no = () => { free = true; }; try { const p = cv.requestPointerLock(); p?.then?.(() => { free = false; }, no); } catch { no(); } }
+function lock() { if (touch) return; if (G.controle?.ativo) { free = false; edge = 0; return; } const no = () => { free = true; }; try { const p = cv.requestPointerLock(); p?.then?.(() => { free = false; }, no); } catch { no(); } }
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && G.mode === 'play' && !free) pause(); });
 document.addEventListener('pointerlockerror', () => { free = true; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') pause(); });
@@ -97,18 +97,18 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.m
   document.querySelectorAll('#touch button').forEach((b) => { const k = b.dataset.k; b.onpointerdown = (e) => { e.preventDefault(); if (k === 'block') input.block = true; else if (k === 'arco') { input.arco = true; b.setPointerCapture(e.pointerId); b.ux = e.clientX; b.uy = e.clientY; } else if (k === 'mais') gaveta(); else { gaveta(false); if (k === 'pause') pause(); else hit(k); } }; if (k === 'arco') b.onpointermove = (e) => { if (!input.arco) return; look(e.clientX - b.ux, e.clientY - b.uy, 0.004); b.ux = e.clientX; b.uy = e.clientY; }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => { if (k === 'block') input.block = false; if (k === 'arco') input.arco = false; }; });
 }
 function readInput() {
-  const k = (...c) => c.some((x) => keys.has(x)) ? 1 : 0; let x = k('KeyD') - k('KeyA') + input.sx, y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + input.sy; const m = Math.hypot(x, y);
-  input.ax = clamp(x, -1, 1); input.ay = clamp(y, -1, 1); input.moving = m > 0.15; input.mag = clamp(m, 0.35, 1); if (input.moving) input.dir = cam.yaw + Math.PI - Math.atan2(x, y); input.sprint = !!k('ShiftLeft', 'ShiftRight') || (touch && m > 0.96);
+  const k = (...c) => c.some((x) => keys.has(x)) ? 1 : 0; let x = k('KeyD') - k('KeyA') + input.sx + input.cx, y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + input.sy + input.cy; const m = Math.hypot(x, y);
+  input.ax = clamp(x, -1, 1); input.ay = clamp(y, -1, 1); input.moving = m > 0.15; input.mag = clamp(m, 0.35, 1); if (input.moving) input.dir = cam.yaw + Math.PI - Math.atan2(x, y); if (input.lento && !k('ShiftLeft', 'ShiftRight')) input.mag = Math.min(input.mag, 0.42); input.sprint = !!k('ShiftLeft', 'ShiftRight') || input.cs || (touch && m > 0.96);
 }
 
 // ---------- interface ----------
 const hud = {
   bars: {}, set(id, v) { v = clamp(v); if (Math.abs((this.bars[id] ?? -1) - v) < 0.002) return; this.bars[id] = v; $(id).querySelectorAll('i,b').forEach((n) => { n.style.transform = `scaleX(${v})`; }); },
   pulse(id) { const e = $('#' + id); e.classList.remove('pulse'); void e.offsetWidth; e.classList.add('pulse'); },
-  hurt() { this.red = 1; }, red: 0, list: [], tag: [],
+  hurt() { this.red = 1; G.controle?.treme(0.75); }, red: 0, list: [], tag: [],
   pop(p, t, c, h) { let n = this.list.find((q) => q.t >= 1); if (!n) { if (this.list.length > 16) return; n = { e: document.createElement('b') }; $('#pops').append(n.e); this.list.push(n); } n.t = 0; n.p = new THREE.Vector3(p.x + (Math.random() - 0.5) * 0.7, p.y + h * 0.9, p.z); n.e.textContent = t; n.e.className = c; },
-  toast(a, b, s = 3.6) { const t = $('#toast'); t.children[0].textContent = a; t.children[1].textContent = b; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), s * 1000); },
-  nota(t, bom) { const e = $('#nota'); e.textContent = t; e.className = bom ? 'on bom' : 'on'; clearTimeout(this.nt); this.nt = setTimeout(() => { e.className = ''; }, 4200); },
+  toast(a, b, s = 3.6) { a = G.controle?.texto(a) ?? a; b = G.controle?.texto(b) ?? b; const t = $('#toast'); t.children[0].textContent = a; t.children[1].textContent = b; t.classList.add('on'); clearTimeout(this.tt); this.tt = setTimeout(() => t.classList.remove('on'), s * 1000); },
+  nota(t, bom) { t = G.controle?.texto(t) ?? t; const e = $('#nota'); e.textContent = t; e.className = bom ? 'on bom' : 'on'; clearTimeout(this.nt); this.nt = setTimeout(() => { e.className = ''; }, 4200); },
   legenda(n, t, s) { const e = $('#fala'); e.children[0].textContent = n; e.children[1].textContent = t; e.classList.add('on'); clearTimeout(this.lt); this.lt = setTimeout(() => e.classList.remove('on'), s * 1000 + 250); },
   trato(o) { const k = o ? o.nome + o.op + (o.est || '') + Math.sign(Math.round(o.rel / 20)) + (o.ex || '') + (o.conf ? Math.round(o.conf.v * 50) + o.conf.t : '') : ''; if (k === this.tk) return; this.tk = k; const e = $('#trato'); e.hidden = !o; body.classList.toggle('trato', !!o); if (!o) return; e.children[0].textContent = o.nome; e.children[1].textContent = o.est ? o.est : o.rel < -30 ? 'Hostil' : o.rel < -8 ? 'Desconfia de você' : o.rel > 25 ? 'Amigo' : 'Neutro'; [...e.querySelectorAll('p')].forEach((p, i) => { p.hidden = !o.op[i]; p.lastElementChild.textContent = o.op[i] || ''; }); const c = e.querySelector('.conf'); c.hidden = !o.conf; if (o.conf) { c.firstElementChild.textContent = o.conf.v >= 1 ? 'Confia em você' : 'Confiança'; c.querySelector('i').style.width = o.conf.v * 100 + '%'; c.lastElementChild.textContent = o.conf.t; } const x = e.querySelector('.ex'), t = (o.ex || []).join('|'); if (t !== this.exk) { this.exk = t; x.textContent = ''; (o.ex || []).forEach((s, i) => { const b = document.createElement('button'), k = document.createElement('kbd'); k.textContent = i + 1; b.dataset.o = i + 1; b.append(k, s); x.append(b); }); } },
   honra(v, d) { const e = $('#honra'); e.querySelector('i').style.left = (v + 100) / 2 + '%'; e.firstElementChild.textContent = d > 0 ? 'Honra aumentou' : 'Honra diminuiu'; e.classList.add('on'); clearTimeout(this.ht); this.ht = setTimeout(() => e.classList.remove('on'), 2600); },
@@ -135,7 +135,7 @@ const hud = {
 
 // ---------- estado do jogo ----------
 const blank = () => ({ lit: [], won: false, kills: 0, time: 0, honra: 0, mem: {} });
-const G = window.saga = { touch, balistica: mirar, travar: () => lock(), mode: 'load', time: 0, input, cam, hud, apertar: (k) => hit(k), scene, enemies: [], slow: 0, stop: 0, sprinting: false, audio: new Sound(), save: blank(), shake(k) { cam.shake = Math.max(cam.shake, k); } };
+const G = window.saga = { touch, balistica: mirar, travar: () => lock(), mode: 'load', time: 0, input, cam, hud, apertar: (k) => hit(k), scene, enemies: [], slow: 0, stop: 0, sprinting: false, audio: new Sound(), save: blank(), shake(k) { G.controle?.treme(k); cam.shake = Math.max(cam.shake, k); } };
 const lit = () => G.save.lit.length; let tod = 0, mead = [], fires = [];
 const keep = () => { const ok = store.set(G.contas?.chaveSave || 'save', G.save); G.contas?.guardou(); return ok; };
 const BLESS = [
@@ -198,6 +198,7 @@ function trocarSaga(s) { // usada por contas e por Nova saga
 }
 function botoes() { const t = temSaga(G.save); $('#go').textContent = t ? 'Continuar a saga' : 'Jogar agora'; $('#fresh').hidden = !t; }
 $('#go').onclick = play; $('#fresh').onclick = () => { const salao = G.save.salao; trocarSaga(null); if (salao) G.save.salao = salao; keep(); play(); };
+new Controle(G, { pausar: pause, jogar: play, paineis: PAINEIS, touch });
 document.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => setQ(b.dataset.q); }); $('#snd').onclick = (e) => e.target.setAttribute('aria-pressed', G.audio.toggle());
 if (document.fullscreenEnabled) { const b = $('#cheia'); b.hidden = false; b.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { b.hidden = true; }); document.addEventListener('fullscreenchange', () => { b.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; }); }
 
@@ -234,6 +235,7 @@ let fum = 0; function fumaca(dt) { fum += dt; if (fum < 0.13) return; fum = 0; c
 
 const monitor = new Monitor(renderer, $('#perf')); const fps = { n: 0, t: 0 }; let last = performance.now(), acc = 0;
 G.step = (raw) => {
+  G.controle?.quadro(raw);
   let dt = Math.min(raw, 0.05);
   if (G.mode === 'mochila' || G.mode === 'amigos') { G.pl.an.mx.update(raw); }
   if (G.mode !== 'pause' && !PAINEIS.includes(G.mode)) {
