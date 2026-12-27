@@ -15,9 +15,9 @@ import { Monitor } from './chars/monitor.js';
 import { erguer } from './mundo/reinos.js';
 import { Controle } from './controle.js'; import { Mundo, PAINEIS } from './mundo/mundo.js';
 import { Contas, temSaga } from './mundo/conta.js';
-import { aquecer, compilar } from './cenario/preparo.js'; import { FOLGA } from './chars/fusao.js';
+import { aquecer, compilar } from './cenario/preparo.js'; import { FOLGA, folga } from './chars/fusao.js';
 import { assentarMundo } from './cenario/assentar.js';
-import { fora } from './mundo/foras.js'; import { difuso } from './cenario/realce.js'; import { mirar } from './mundo/flechas.js';
+import { Miudo } from './cenario/miudo.js'; import { fora } from './mundo/foras.js'; import { difuso } from './cenario/realce.js'; import { mirar } from './mundo/flechas.js';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const touch = matchMedia('(pointer:coarse)').matches; body.classList.toggle('touch', touch);
@@ -76,7 +76,7 @@ addEventListener('keydown', (e) => {
   if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) { if (e.code === 'Escape') e.target.blur(); return; }
   if (G.mode === 'play' && ['Space', 'ArrowUp', 'ArrowDown', 'Tab'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys.add(e.code);
   if (PAINEIS.includes(G.mode)) { if (['Escape', 'KeyE', 'KeyM', 'KeyP', 'KeyC', 'KeyI', 'KeyT', 'KeyB'].includes(e.code)) { e.preventDefault(); G.mundo.fechar(); } return; } if (e.code === 'KeyF') input.arco = true; if (e.code === 'KeyM') hit('mapa'); if (e.code === 'KeyC') hit('bando'); if (e.code === 'KeyT') { e.preventDefault(); hit('amigos'); } if (e.code === 'KeyH') hit('cavalo'); if (e.code === 'KeyI') hit('mochila'); { const d = /^(?:Digit|Numpad)([1-5])$/.exec(e.code); if (d) hit('op' + d[1]); }
-  if (e.code === 'F3') { e.preventDefault(); $('#perf').hidden = !$('#perf').hidden; } if (e.code === 'Space') hit('jump'); if (e.code === 'KeyQ') hit('dodge'); if (e.code === 'KeyX' && G.mode === 'play') { input.lento = !input.lento; hud.nota(input.lento ? 'Andando devagar' : 'Passo normal', true); } if (e.code === 'KeyE') hit('use'); if (e.code === 'KeyR') hit(G.construcao?.planta ? 'gira' : 'prov'); if (e.code === 'KeyB') hit('obra'); if (e.code === 'KeyJ') hit('attack'); if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') pause();
+  if (e.code === 'F3') { e.preventDefault(); verFps(); } if (e.code === 'Space') hit('jump'); if (e.code === 'KeyQ') hit('dodge'); if (e.code === 'KeyX' && G.mode === 'play') { input.lento = !input.lento; hud.nota(input.lento ? 'Andando devagar' : 'Passo normal', true); } if (e.code === 'KeyE') hit('use'); if (e.code === 'KeyR') hit(G.construcao?.planta ? 'gira' : 'prov'); if (e.code === 'KeyB') hit('obra'); if (e.code === 'KeyJ') hit('attack'); if ((e.code === 'Escape' || e.code === 'KeyP') && G.mode === 'play') pause();
 });
 addEventListener('keyup', (e) => { keys.delete(e.code); if (e.code === 'KeyF') input.arco = false; }); addEventListener('blur', () => { keys.clear(); input.block = input.arco = false; });
 const cv = $('#c'); addEventListener('contextmenu', (e) => e.preventDefault());
@@ -171,7 +171,7 @@ G.onDeath = () => { if (G.mortos) G.mortos.lugarDaQueda = G.mundo.noMar() || G.a
 G.amanhecer = (h = 0) => { if (!noiteDoJarl()) tod = h; };
 G.renascer = () => { G.casas?.desligar(); const t = tod; applySave(); tod = t; };
 G.jarlRage = (j) => { G.audio.roar(); G.shake(0.8); hud.toast('O Jarl chama os matadores', '', 2.2); for (const s of [-1, 1]) { const g = 'b' + (G.nGid = (G.nGid || 0) % 900 + 1), e = new Draugr(fora(G, 'minion', g), G, 'minion', j.pos.x + s * 5, j.pos.z + 3, 'boss', true); e.gid = g; G.enemies.push(e); e.rise(); } };
-G.trocarRostos = () => { G.enemies = G.enemies.map((e) => { if (!e.K.mata || e.K.chefe || e.reflexo || !e.alive || !e.gid || !['idle', 'buried'].includes(e.state) || !/^[pr]\d/.test(e.gid)) return e; const n = new Draugr(fora(G, e.kind, e.gid), G, e.kind, e.home.x, e.home.z, e.camp, e.state === 'buried'); n.gid = e.gid; scene.remove(e.o); e.o.userData.personagem?.descartar(); e.gone = true; e.mats.forEach((m) => m.dispose()); return n; }); }; // quando todos os personagens terminam de chegar, cada bandido ganha o seu próprio rosto
+G.trocarRostos = async () => { for (const e of [...G.enemies]) { await folga(); const i = G.enemies.indexOf(e); if (i < 0 || !e.K.mata || e.K.chefe || e.reflexo || !e.alive || !e.gid || !['idle', 'buried'].includes(e.state) || !/^[pr]\d/.test(e.gid)) continue; const n = new Draugr(fora(G, e.kind, e.gid), G, e.kind, e.home.x, e.home.z, e.camp, e.state === 'buried'); n.gid = e.gid; scene.remove(e.o); e.o.userData.personagem?.descartar(); e.gone = true; e.mats.forEach((m) => m.dispose()); G.enemies[i] = n; } }; // quando todos os personagens terminam de chegar, cada bandido ganha o seu próprio rosto
 function win() { G.save.won = true; G.lacos.comemorar('jarl', 'hrafnvik'); G.lendas.pesou('jarl'); G.arsenal.achou('gram', 'Estava no covil do Jarl'); keep(); G.pl.hp = G.pl.maxHp; G.slow = 1.2; G.audio.horn(); $('#boss').classList.remove('on'); G.enemies.forEach((e) => { if (e.alive && e.camp === 'boss') e.die(); }); setTimeout(() => { G.pl.state = 'cheer'; G.pl.t = 0; G.pl.an.play('Cheer', { once: true }); hud.toast('A ilha é sua', `${G.save.kills} bandidos abatidos em ${Math.max(1, Math.round(G.save.time / 60))} min`, 8); }, 1800); }
 function light(f) {
   const p = G.pl; p.state = 'use'; p.t = 0; p.v.set(0, 0, 0); p.yaw = Math.atan2(f.x - p.pos.x, f.z - p.pos.z); p.an.play('Interact', { once: true, speed: 1.2 });
@@ -197,10 +197,11 @@ function play() { G.audio.start(); G.mode = 'play'; $('#menu').hidden = $('#cont
 function trocarSaga(s) { // usada por contas e por Nova saga
   G.valhalla?.desligar(); G.casas?.recomecar(); $('#breu').classList.remove('on'); G.save = { ...blank(), ...(s && Array.isArray(s.lit) ? s : {}) }; if (!G.mundo?.pronto) return; G.mundo.caindo = false; G.mundo.casa = 'hrafnvik'; G.vila?.perdoar(); for (const v of Object.values(G.mundo?.povos || {})) v.npcs.forEach((n) => Object.assign(n, { mem: [0, 0, 0], favor: null, favorT: 0, mimoT: 0, escolhas: null, sumidoAte: 0, ...(s ? { mem: G.save.mem?.[n.chave || n.id] || [0, 0, 0] } : {}) })); applySave(); G.began = false; botoes();
 }
+function verFps(v = $('#perf').hidden) { $('#perf').hidden = !v; $('#fps').setAttribute('aria-pressed', !!v); store.set('fps', v ? 1 : 0); }
 function botoes() { const t = temSaga(G.save); $('#go').textContent = t ? 'Continuar a saga' : 'Jogar agora'; $('#fresh').hidden = !t; }
 $('#go').onclick = play; $('#fresh').onclick = () => { const salao = G.save.salao; trocarSaga(null); if (salao) G.save.salao = salao; keep(); play(); };
 new Controle(G, { pausar: pause, jogar: play, paineis: PAINEIS, touch });
-document.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => setQ(b.dataset.q); }); $('#snd').onclick = (e) => e.target.setAttribute('aria-pressed', G.audio.toggle());
+document.querySelectorAll('[data-q]').forEach((b) => { b.onclick = () => setQ(b.dataset.q); }); $('#fps').onclick = () => verFps(); verFps(!!+store.get('fps')); $('#snd').onclick = (e) => e.target.setAttribute('aria-pressed', G.audio.toggle());
 if (document.fullscreenEnabled) { const b = $('#cheia'); b.hidden = false; b.onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen({ navigationUI: 'hide' })).catch(() => { b.hidden = true; }); document.addEventListener('fullscreenchange', () => { b.textContent = document.fullscreenElement ? 'Sair da tela cheia' : 'Tela cheia'; }); }
 
 // ---------- câmera ----------
@@ -234,7 +235,7 @@ let fum = 0; function fumaca(dt) { fum += dt; if (fum < 0.13) return; fum = 0; c
 
 // ---------- quadro ----------
 
-const monitor = new Monitor(renderer, $('#perf')); const fps = { n: 0, t: 0 }; let last = performance.now(), acc = 0;
+const miudo = new Miudo(scene), monitor = new Monitor(renderer, $('#perf')); const fps = { n: 0, t: 0 }; let last = performance.now(), acc = 0;
 G.step = (raw) => {
   G.controle?.quadro(raw);
   let dt = Math.min(raw, 0.05);
@@ -255,14 +256,14 @@ G.step = (raw) => {
     const fight = G.enemies.some((e) => e.alive && ['chase', 'attack', 'stun', 'rise', 'roar'].includes(e.state)) || G.fauna?.hostis().length > 0 || G.frota?.piratas.some((p) => !p.afundando && !p.fuga); const fv = G.vila?.fes?.musica && Math.hypot(G.vila.centro.x - a.pos.x, G.vila.centro.z - a.pos.z) < 60; if (G.mode === 'play') G.audio.music(!fight && fv ? 'festa' : G.boss?.alive ? 'boss' : fight ? 'war' : 'calm', clamp(1.15 - a.pos.y / 9));
     hud.update(dt);
   }
-  G.juntos?.quadro(Math.min(raw, 0.1)); setTime(tod, sun, hemi, scene); if (G.valhalla?.ativo) G.valhalla.luz(sun, hemi, scene); else if (G.casas?.ativo) G.casas.luz(sun, hemi, scene); else G.clima?.luz(sun, hemi, scene); moveCamera(raw); G.world.quadro(camera.position); U.uTime.value = G.time; U.uPlayer.value.copy(G.mode === 'title' ? camera.position : G.pl.pos);
+  G.juntos?.quadro(Math.min(raw, 0.1)); setTime(tod, sun, hemi, scene); if (G.valhalla?.ativo) G.valhalla.luz(sun, hemi, scene); else if (G.casas?.ativo) G.casas.luz(sun, hemi, scene); else G.clima?.luz(sun, hemi, scene); moveCamera(raw); G.world.quadro(camera.position); miudo.quadro(camera); U.uTime.value = G.time; U.uPlayer.value.copy(G.mode === 'title' ? camera.position : G.pl.pos);
   regiao(camera.position.x, camera.position.z); G.world.seguir(camera.position); G.world.sky.position.copy(camera.position); const c = G.mode === 'title' ? tmp.set(-8, 2, START.z) : G.pl.pos, g = 84 / sun.shadow.mapSize.x * 4; sun.target.position.set(Math.round(c.x / g) * g, Math.round(c.y / g) * g, Math.round(c.z / g) * g); sun.position.copy(sun.target.position).addScaledVector(U.uSun.value, 130);
   if (G.elenco) { G.elenco.sis.vies = monitor.nivel * Q[qn].vies; if (G.elenco.pop) G.elenco.pop.detalhados = Math.round(14 * monitor.nivel); G.elenco.quadro(G.mode === 'pause' || PAINEIS.includes(G.mode) ? 0 : raw, camera, tod + (G.valhalla?.ativo ? 50 : 0), G.world.sky); }
   grade.uniforms.uLow.value = lerp(grade.uniforms.uLow.value, G.pl.dead ? 1 : 0, 0.04);
 };
 let quadroN = 0; // a sombra é redesenhada quadro sim, quadro não: a 60 por segundo não se nota, e custa metade
 function frame(now) {
-  requestAnimationFrame(frame); const raw = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (G.manual) return; monitor.inicio(); G.step(raw); renderer.shadowMap.needsUpdate = (quadroN = quadroN + 1 & 1) === 0; composer.render(raw); monitor.fim(raw * 1000, () => { const s = G.elenco?.sis, t = $('#c'); return [['Placa de vídeo', placa.nome], ['Resolução', `${t.width} × ${t.height}`], ...(s?.vivos.size ? [['Personagens por nível', s.porNivel?.join(' / ')], ['NPCs em lote', G.elenco.pop?.nLote || 0]] : [])]; });
+  requestAnimationFrame(frame); const raw = Math.max(0, Math.min(0.1, (now - last) / 1000)); last = now; if (G.manual) return; if (FOLGA.ms < 12) FOLGA.ms = G.mode === 'title' ? 10 : 5; monitor.inicio(); G.step(raw); renderer.shadowMap.needsUpdate = (quadroN = quadroN + 1 & 1) === 0; composer.render(raw); monitor.fim(raw * 1000, () => { const s = G.elenco?.sis, t = $('#c'); return [['Placa de vídeo', placa.nome], ['Resolução', `${t.width} × ${t.height}`], ...(s?.vivos.size ? [['Personagens por nível', s.porNivel?.join(' / ')], ['NPCs em lote', G.elenco.pop?.nLote || 0]] : [])]; });
   if (G.mode === 'play') { fps.n++; fps.t += raw; if (ritmo.espera > 0) { ritmo.espera -= raw; fps.n = fps.t = 0; } else if (fps.t > 1.2) { ajustarRitmo(fps.n / fps.t, monitor.cpu); fps.n = fps.t = 0; } } else ritmo.espera = Math.max(ritmo.espera, 1.5);
 }
 G.render = () => { renderer.shadowMap.needsUpdate = true; composer.render(0.016); };
@@ -278,7 +279,7 @@ async function boot(data) {
     assentarMundo(G); applySave(); setQ(qn); avisarPlaca(); botoes(); G.contas.mostrarQuem();
     // o resto do mundo e os efeitos ficam prontos aqui, com a barra na tela, e não durante a partida
     const aviso = document.createElement('p'); aviso.id = 'preparo'; $('#load').after(aviso); const diz = (t, k) => { aviso.textContent = t; bar.style.width = 80 + k * 20 + '%'; }; G.mode = 'title'; G.step(0.016); diz('Acendendo as fogueiras…', 0); compilar(G); await new Promise((r) => setTimeout(r, 30)); diz('Reunindo o povo…', 0.1);
-    let anda2 = 0.1; const passo = setInterval(() => { anda2 += (0.6 - anda2) * 0.06; diz('Reunindo o povo…', anda2); }, 250); G.completando = G.mundo.completar().catch((e) => console.warn('Mundo:', e)); await Promise.race([G.completando, new Promise((r) => setTimeout(r, 45000))]); clearInterval(passo);
+    let anda2 = 0.1; const passo = setInterval(() => { anda2 += (0.6 - anda2) * 0.06; diz('Reunindo o povo…', anda2); }, 250); const perto = new Promise((ok) => { G.mundo.aoPerto = ok; }); G.completando = G.mundo.completar().catch((e) => console.warn('Mundo:', e)); await Promise.race([perto, G.completando, new Promise((r) => setTimeout(r, 45000))]); clearInterval(passo);
     try { await aquecer(G, (k) => diz('Afiando os machados…', 0.6 + k * 0.4)); } catch (e) { console.warn('Preparo:', e); } FOLGA.ms = 5; aviso.remove();
     $('#load').hidden = true; $('#btns').hidden = false; addEventListener('resize', () => { resize(); hud.cw = $('#compass').clientWidth; }); last = performance.now(); requestAnimationFrame(frame);
   } catch (e) { console.error(e); $('#load').hidden = true; $('#mp').textContent = 'O jogo não conseguiu abrir. Confira se o navegador está atualizado e com a aceleração de vídeo (WebGL) ligada.'; }

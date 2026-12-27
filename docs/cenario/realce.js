@@ -3,7 +3,18 @@ import * as THREE from 'three';
 const C = THREE.ShaderChunk, troca = (s, a, b) => { if (!s.includes(a)) console.warn('realce: trecho ausente', a.slice(0, 40)); return s.replace(a, b); };
 // O céu refletido só acrescenta brilho. A luz difusa do cenário já vem do hemisfério; quem usa as duas (gente e bichos) define IBL_DIFUSO.
 C.lights_fragment_maps = troca(C.lights_fragment_maps, 'iblIrradiance += getIBLIrradiance( geometryNormal );', '\n#ifdef IBL_DIFUSO\niblIrradiance += getIBLIrradiance( geometryNormal );\n#endif\n');
-export const difuso = (s) => { s.fragmentShader = '#define IBL_DIFUSO\n' + s.fragmentShader; };
+// Gente e bichos na sombra: a luz que volta do chão e do céu mostra a roupa e a armadura em vez de uma mancha preta.
+const VOLTA = `#include <lights_fragment_end>
+#if NUM_HEMI_LIGHTS > 0
+{vec3 ceuV=hemisphereLights[0].skyColor,chaoV=hemisphereLights[0].groundColor;float cimaV=dot(normal,hemisphereLights[0].direction)*.5+.5;
+#if NUM_DIR_LIGHTS > 0
+chaoV+=directionalLights[0].color*vec3(.13,.108,.078)*saturate(dot(directionalLights[0].direction,hemisphereLights[0].direction)+.25);
+#endif
+float panoV=1.-metalnessFactor;reflectedLight.indirectDiffuse+=(material.diffuseColor+vec3(.02)*panoV)*mix(chaoV*1.35,ceuV*1.1,cimaV)*RECIPROCAL_PI*1.25;
+reflectedLight.indirectSpecular+=material.specularColor*mix(chaoV,ceuV,cimaV)*metalnessFactor*.16;
+float bordaV=pow(1.-saturate(dot(normal,normalize(vViewPosition))),3.5);reflectedLight.indirectSpecular+=ceuV*bordaV*(.25+.75*cimaV)*.035;}
+#endif`;
+export const difuso = (s) => { s.fragmentShader = '#define IBL_DIFUSO\n' + troca(s.fragmentShader, '#include <lights_fragment_end>', VOLTA); };
 
 // profundidade do relevo em metros, brilho (menor = mais polido) e quanto a mancha larga quebra a repetição
 export const RELEVO = { cantaria: [0.034, 0.62, 0.35], calcada: [0.042, 0.5, 0.35], reboco: [0.006, 0.8, 0.3], tabua: [0.012, 0.6, 0.5], telha: [0.022, 0.64, 0.5], palha: [0.03, 0.88, 0.45], casca: [0.03, 0.85, 0.4], betula: [0.008, 0.72, 0.35], pano: [0.003, 0.86, 0.25] };

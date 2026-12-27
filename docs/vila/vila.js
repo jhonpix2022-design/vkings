@@ -52,8 +52,8 @@ export class Vila extends Populacao {
       if (g) { const w = POR_ID.get(id); n.nome = w.nome.split(' ')[0]; } else if (X[id]?.nome) n.nome = X[id].nome; else if (id === 'npcs-30') n.nome = 'Unnur'; n.v = 0; this.escolher(n, true); }
   }
   // os corpos chegam em segundo plano, com a tela inicial já aberta: primeiro quem está perto do jogador
-  async completar(perto) {
-    const fila = [...new Set(this.npcs.map((n) => n.id))], de = (i) => { const p = perto(), n = this.npcs.find((x) => x.id === i); return n ? dist(n, p) : 1e9; }, um = async () => { while (fila.length) { fila.sort((a, b) => de(a) - de(b)); await this.lote(fila.shift(), 3).catch(() => 0); await folga(); } }; await Promise.all([um(), um(), um()]); this.emChegada = false;
+  async completar(perto, bastam) { let chegaram = 0; // bastam: avisa quando os primeiros vizinhos já têm corpo
+    const fila = [...new Set(this.npcs.map((n) => n.id))], de = (i) => { const p = perto(), n = this.npcs.find((x) => x.id === i); return n ? dist(n, p) : 1e9; }, um = async () => { while (fila.length) { fila.sort((a, b) => de(a) - de(b)); await this.lote(fila.shift(), 3).catch(() => 0); if (++chegaram === 10) bastam?.(); await folga(); } }; await Promise.all([um(), um(), um()]); bastam?.(); this.emChegada = false;
     // os clipes de cada tipo de corpo são convertidos agora, e não no meio de uma cena
     const sexo = new Set(); for (const n of [...this.npcs]) { const k = POR_ID.get(n.id).pecas.corpo + (n.guarda ? POR_ID.get(n.id).estilo : ''); if (sexo.has(k)) continue; sexo.add(k); const p = await this.sis.criar(n.id, { nivel: 2 }); this.vestiu(n, p); for (const a of ACOES_VILA) { await p.preparar(a); await folga(); } this.guardar(n.id, p); }
   }

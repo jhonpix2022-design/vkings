@@ -37,15 +37,16 @@ class Saco { // geometria que cresce peça a peça
   geo() { const g = new THREE.BufferGeometry(), A = THREE.BufferAttribute; g.setAttribute('position', new A(this.P, 3)); g.setAttribute('skinIndex', new A(this.O, 4)); g.setAttribute('skinWeight', new A(this.W, 4, true)); if (this.N) { g.setAttribute('normal', new A(this.N, 4, true)); g.setAttribute('uv', new A(this.U, 2)); g.setAttribute('color', new THREE.Float16BufferAttribute(this.C, 4)); } g.setIndex(new A(this.I, 1)); return g; }
 }
 const soma = (l) => l.reduce((s, m) => { const g = m.geometry; s[0] += g.attributes.position.count; s[1] += g.index ? g.index.count : g.attributes.position.count; return s; }, [0, 0]);
-const MOVEL = new Set(['mao_d', 'mao_e', 'alca', 'bainha']), ROSTO = new Set(['rosto', 'barba']);
+const MOVEL = new Set(['alca', 'bainha']), ARMAS = ['mao_d', 'mao_e'], UM = new THREE.Matrix4(), ROSTO = new Set(['rosto', 'barba']);
 const daPeca = (m) => m.userData.mat0 || m.material; // o inimigo troca os materiais por cópias que piscam; a junção parte sempre do original
 export const VOLUME = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 3); // gente nunca é recortada por malha; sem isto o Three.js mediria vértice por vértice
 const breu = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
+export const VULTOS = new Set(); // sombra do cenário parado, uma malha por região (cenario/assentar.js)
 export class Fusao {
   constructor(sis, renderer) { this.sis = sis; this.feitos = new Map(); this.sombras = new Set(); this.obra = null; this.alvo = new THREE.Vector3(); this.V = new THREE.Vector3(); if (renderer) this.ligar(renderer); }
   ligar(renderer) { // a malha de sombra só existe na hora de desenhar a sombra
-    const s = renderer.shadowMap, antes = s.render; s.render = (luzes, cena, cam) => { if (!luzes.length) return antes.call(s, luzes, cena, cam); const c = luzes[0].target?.position, V = this.V; for (const m of this.sombras) m.visible = !c || V.setFromMatrixPosition(m.parent.matrixWorld).distanceToSquared(c) < 3000; antes.call(s, luzes, cena, cam); for (const m of this.sombras) m.visible = false; };
+    const s = renderer.shadowMap, antes = s.render; s.render = (luzes, cena, cam) => { if (!luzes.length) return antes.call(s, luzes, cena, cam); const c = luzes[0].target?.position, V = this.V; for (const m of VULTOS) m.visible = true; for (const m of this.sombras) m.visible = !c || V.setFromMatrixPosition(m.parent.matrixWorld).distanceToSquared(c) < 3000; antes.call(s, luzes, cena, cam); for (const m of this.sombras) m.visible = false; for (const m of VULTOS) m.visible = false; };
   }
   lista(p) { return p.semFusao ? [] : p.malhas.filter((m) => m.userData.quer && !MOVEL.has(m.userData.slot) && !(ROSTO.has(m.userData.slot) && m.userData.n < 2) && !Array.isArray(m.material) && !m.geometry.morphAttributes.position); }
   chave(p, l) { let k = p.ficha.id; for (const m of l) k += '|' + m.geometry.id + ':' + daPeca(m).id; const r = p.malhas.filter((m) => m.userData.quer && ROSTO.has(m.userData.slot) && m.userData.n < 2); for (const m of r) k += '|r' + (m.userData.base ||= m.geometry).id; return k; }
@@ -53,23 +54,23 @@ export class Fusao {
     const l = this.lista(p); if (l.length < 3) { this.despir(p); p.sujo = false; return; } const k = this.chave(p, l); if (p.fus?.k === k) { this.esconder(p, l); return; } this.despir(p); const f = this.feitos.get(k); if (f) { this.por(p, f, l); p.sujo = false; } else p.sujo = true;
   }
   esconder(p, l) { for (const m of l) m.visible = false; for (const m of p.malhas) if (ROSTO.has(m.userData.slot) && m.userData.n < 2) m.castShadow = m.material.alphaTest > 0 && !!m.userData.sombra; }
-  despir(p) { if (!p.fus) return; const f = p.fus; p.fus = null; for (const m of f.ms) { m.removeFromParent(); this.sombras.delete(m); } f.f.usos--; f.f.visto = performance.now(); for (const m of p.malhas) { m.castShadow = !!m.userData.sombra; if (m.userData.quer) m.visible = true; } }
+  despir(p) { if (!p.fus) return; const f = p.fus; p.fus = null; for (const m of f.ms) { m.removeFromParent(); this.sombras.delete(m); } f.arma?.dispose(); f.f.usos--; f.f.visto = performance.now(); for (const m of p.malhas) { m.castShadow = !!m.userData.sombra; if (m.userData.quer) m.visible = true; } }
   por(p, f, l) {
-    f.usos++; const ms = [], esq = p.esqueleto(f.esq); for (const [g, mat] of f.partes) { const m = new THREE.SkinnedMesh(g, mat); m.bind(esq, new THREE.Matrix4()); m.frustumCulled = false; m.boundingSphere = VOLUME; m.receiveShadow = true; m.castShadow = f.nivel < 3 && mat.alphaTest > 0; m.name = 'fusao'; p.corpo.add(m); ms.push(m); }
+    f.usos++; const ms = [], base = p.esqueleto(f.esq), quadril = p.rig.mapa.get('hips'), arma = f.armas ? new THREE.Skeleton([...base.bones, ...ARMAS.map((s) => p.sup?.[s]?.g || quadril)], [...base.boneInverses, UM, UM]) : null, esq = arma || base; /* arma e escudo contam como dois ossos a mais: seguem a mão, a cintura ou o chão */ for (const [g, mat] of f.partes) { const m = new THREE.SkinnedMesh(g, mat); m.bind(esq, new THREE.Matrix4()); m.frustumCulled = false; m.boundingSphere = VOLUME; m.receiveShadow = true; m.castShadow = f.nivel < 3 && mat.alphaTest > 0; m.name = 'fusao'; p.corpo.add(m); ms.push(m); }
     if (f.sombra) { const m = new THREE.SkinnedMesh(f.sombra, breu); m.bind(esq, new THREE.Matrix4()); m.frustumCulled = false; m.boundingSphere = VOLUME; m.castShadow = true; m.visible = false; m.name = 'sombra'; p.corpo.add(m); ms.push(m); this.sombras.add(m); }
-    p.fus = { k: f.k, f, ms }; this.esconder(p, l);
+    p.fus = { k: f.k, f, ms, arma }; this.esconder(p, l);
   }
   *montar(p, l, k) { // um gerador: para entre uma peça e outra se o quadro já gastou o que podia
-    const { mat } = this.sis, sk = l.find((m) => m.isSkinnedMesh)?.skeleton; if (!sk) return null; const ix = new Map(sk.bones.map((b, i) => [b, i])), grupos = new Map(), M = new Map(), O = new Map(), B = new Map();
+    const { mat } = this.sis, sk = l.find((m) => m.isSkinnedMesh)?.skeleton; if (!sk) return null; const ix = new Map(sk.bones.map((b, i) => [b, i])), nb = sk.bones.length; let armas = false; ARMAS.forEach((s, i) => { const g = p.sup?.[s]?.g; if (g) ix.set(g, nb + i); }); const grupos = new Map(), M = new Map(), O = new Map(), B = new Map();
     const preparar = (m) => {
       if (m.isSkinnedMesh) { if (m.skeleton.boneInverses !== sk.boneInverses) { if (m.skeleton.bones.length !== sk.bones.length) return false; const T = new THREE.Matrix4().copy(sk.boneInverses[0]).invert().multiply(m.skeleton.boneInverses[0]), U = new THREE.Matrix4(); for (let i = 1; i < sk.bones.length; i++) { if (m.skeleton.bones[i] !== sk.bones[i]) return false; U.copy(sk.boneInverses[i]).invert().multiply(m.skeleton.boneInverses[i]); for (let q = 0; q < 16; q++) if (Math.abs(U.elements[q] - T.elements[q]) > 4e-3) return false; } M.set(m, T); } O.set(m, -1); return true; }
-      let o = m.parent; const R = new THREE.Matrix4(); m.updateMatrix(); R.copy(m.matrix); while (o && !ix.has(o)) { o.updateMatrix(); R.premultiply(o.matrix); o = o.parent; } if (!o) return false; const i = ix.get(o); M.set(m, R.premultiply(new THREE.Matrix4().copy(sk.boneInverses[i]).invert())); O.set(m, i); return true;
+      let o = m.parent; const R = new THREE.Matrix4(); m.updateMatrix(); R.copy(m.matrix); while (o && !ix.has(o)) { o.updateMatrix(); R.premultiply(o.matrix); o = o.parent; } if (!o) return false; const i = ix.get(o); if (i < nb) R.premultiply(new THREE.Matrix4().copy(sk.boneInverses[i]).invert()); else armas = true; M.set(m, R); O.set(m, i); return true;
     };
     const dentro = l.filter(preparar); if (dentro.length < 3) return null; const cor = (m) => { const o = daPeca(m), b = mat.branca(o, 'f'); return b ? { m: b, c: { r: o.color.r, g: o.color.g, b: o.color.b, vc: o.vertexColors } } : { m: o, c: { r: 1, g: 1, b: 1, vc: o.vertexColors } }; };
     for (const m of dentro) { const c = cor(m); B.set(m, c.c); (grupos.get(c.m) || grupos.set(c.m, []).get(c.m)).push(m); } yield; const partes = [], nivel = Math.min(...l.map((m) => m.userData.n));
     for (const [mt, ms] of grupos) { const s = new Saco(...soma(ms), true); for (const m of ms) { s.por(m.geometry, M.get(m), B.get(m), O.get(m)); yield; } partes.push([s.geo(), mt]); }
     let sombra = null; if (nivel < 3) { const ms = [...dentro, ...p.malhas.filter((m) => m.userData.quer && m.userData.n < 2 && ROSTO.has(m.userData.slot) && preparar(m))].filter((m) => m.userData.sombra && !(m.material.alphaTest > 0)); if (ms.length) { const s = new Saco(...soma(ms), false); for (const m of ms) { s.por(m.geometry, M.get(m), null, O.get(m)); yield; } sombra = s.geo(); } }
-    return { k, partes, sombra, nivel, esq: sk, usos: 0, visto: performance.now(), todos: dentro.length === l.length, fora: l.filter((m) => !dentro.includes(m)).map((m) => m.geometry.id) };
+    return { k, partes, sombra, nivel, armas, esq: sk, usos: 0, visto: performance.now(), todos: dentro.length === l.length, fora: l.filter((m) => !dentro.includes(m)).map((m) => m.geometry.id) };
   }
   quadro(ms = 2.2) { // trabalho por quadro, sempre com quem está mais perto primeiro
     const t0 = performance.now(); do {
