@@ -1,6 +1,6 @@
 // Os portões dos reinos e quem os guarda: dois guardas fixos na entrada principal e um em cada saída para a mata. Fala com quem entra, cobre quem foge.
 import * as THREE from 'three';
-import { soloAt, heightAt, dirtAt, addCircle, blocked, semear } from '../world.js';
+import { soloAt, heightAt, slopeAt, dirtAt, addCircle, blocked, semear } from '../world.js';
 import { portao } from '../cenario/portao.js'; import * as obras from '../cenario/obras.js';
 import { POR_ID } from '../chars/catalogo.js'; import { ACOES_VILA } from '../vila/vila.js';
 const R = Math.random, sort = (l) => l[(R() * l.length) | 0], rr = (a, b) => a + R() * (b - a), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), RAIO = 47;
@@ -16,10 +16,16 @@ export const FALA = {
 const NOMER = { hrafnvik: 'Hrafnvik', skogar: 'Skógarheim', vetrheim: 'Vetrheim', galdrheim: 'Galdrheim', eldmark: 'Eldmark' };
 
 // ---------- construção: as aberturas da paliçada são as mesmas para todos ----------
+function avisos(cen, r, q) { // o quadro dos procurados fica ao lado do portão principal, onde houver chão livre
+  const s = Math.sin(q.yaw), c = Math.cos(q.yaw); for (const [x, z] of [[q.vao + 2.2, 3.6], [-q.vao - 2.2, 3.6], [q.vao + 3.4, 4.6], [-q.vao - 3.4, 4.6], [q.vao + 1.6, 6], [-q.vao - 1.6, 6], [q.vao + 1.4, -5], [-q.vao - 1.4, -5], [q.vao + 3, -7], [-q.vao - 3, -7]]) {
+    const p = { x: q.x + c * x + s * z, z: q.z - s * x + c * z }, h = soloAt(p.x, p.z); if (h < 0.9 || slopeAt(p.x, p.z) > 0.45 || [[0, 0], [0.8, 0], [-0.8, 0], [0, 0.8], [0, -0.8]].some(([a, b]) => blocked(p.x + a, h + 1, p.z + b))) continue;
+    const o = obras.quadroAvisos(cen), yaw = q.yaw + (z < 0 ? Math.PI : 0) - Math.sign(x) * (z < 0 ? -1 : 1) * 0.45; o.g.position.set(p.x, h, p.z); o.g.rotation.y = yaw; r.portoesG.add(o.g); const e = Math.cos(yaw), f = Math.sin(yaw); for (const k of [-0.6, 0, 0.6]) addCircle(p.x + e * k, p.z - f * k, 0.24); r.cartaz = { x: p.x + f * 1.1, z: p.z + e * 1.1, yaw, folha: o.folha }; return;
+  }
+}
 export function erguerPortoes(G, cen, reinos) {
   const W = G.world; let n = 0; for (const r of reinos) {
     const V = r.V, P = r.porto.entrada; r.portoes = []; semear(9100 + n * 77);
-    if (r.cidade?.burgo) { const q = r.em(69.6, 0), d = r.porto.dir; r.portoes.push({ ...q, yaw: Math.atan2(d[0], d[1]), vao: 3.1, main: true, pedra: true }); n++; continue; }
+    if (r.cidade?.burgo) { const q = r.em(69.6, 0), d = r.porto.dir; r.portoes.push({ ...q, yaw: Math.atan2(d[0], d[1]), vao: 3.1, main: true, pedra: true }); r.portoesG = new THREE.Group(); G.scene.add(r.portoesG); avisos(cen, r, r.portoes[0]); n++; continue; }
     const seg = [], K = 840; let on = null; const aberto = (a) => { const x = V.x + Math.cos(a) * RAIO, z = V.z + Math.sin(a) * RAIO; return dirtAt(x, z) > 0.12 && soloAt(x, z) > 1.2; }; let ini = 0; while (aberto(ini / K * 6.28318) && ini < K) ini++; for (let k = ini; k <= ini + K; k++) { const a = k / K * 6.28318, d = aberto(a); if (d && !on) on = [a, a]; else if (d) on[1] = a; else if (on) { if ((on[1] - on[0]) * RAIO > 1) seg.push(on); on = null; } }
     const L = seg.map(([a, b]) => { const m = (a + b) / 2; return { x: V.x + Math.cos(m) * RAIO, z: V.z + Math.sin(m) * RAIO, yaw: Math.atan2(Math.cos(m), Math.sin(m)) }; }).sort((a, b) => dist(a, P) - dist(b, P)), grupo = r.portoesG = new THREE.Group(); G.scene.add(grupo);
     L.forEach((q, i) => {
@@ -28,7 +34,7 @@ export function erguerPortoes(G, cen, reinos) {
       for (const k of [-1, 1]) { const p = M(k * (vao + 1.15), 1.5), t = obras.tocha(cen); t.position.set(p.x, soloAt(p.x, p.z), p.z); grupo.add(t); addCircle(p.x, p.z, 0.2); W.fires.push({ ...p, y: soloAt(p.x, p.z) + 2.7, torch: true, lit: true }); }
       if (main) for (const k of [-1, 1]) { const p = M(k * (vao + 2.3), 0.9), e = obras.estandarte(cen, r.I.cor || '#2c2a33', 6); e.position.set(p.x, soloAt(p.x, p.z), p.z); e.rotation.y = q.yaw; grupo.add(e); addCircle(p.x, p.z, 0.15); }
       r.portoes.push(q);
-    }); n++;
+    }); if (r.portoes[0]) avisos(cen, r, r.portoes[0]); n++;
   }
   for (const r of reinos) if (r.portoesG) r.portoesG.regiao = true; const quadro = W.quadro; W.quadro = (p, f) => { quadro(p, f); for (const r of reinos) if (r.portoesG) r.portoesG.visible = dist(p, r.V) < 330; };
 }

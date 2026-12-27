@@ -9,10 +9,10 @@ const R = Math.random, ang = (d) => Math.atan2(Math.sin(d), Math.cos(d)), dist =
 export const ESPECIE = {
   cervo: { nome: 'Cervo', hp: 135, corre: 11, medo: 27, pele: 1, carne: 5, preco: 16, larg: 0.42, comp: 1.0, altura: [0.75, 1.75], peito: 1.15 },
   corca: { nome: 'Corça', hp: 85, corre: 11.8, medo: 29, pele: 1, carne: 3, preco: 10, larg: 0.36, comp: 0.85, altura: [0.6, 1.45], peito: 0.95 },
-  javali: { nome: 'Javali', hp: 230, corre: 8.8, medo: 13, pele: 1, carne: 4, preco: 12, larg: 0.4, comp: 0.8, altura: [0.1, 1], peito: 0.55, dano: 22, bravo: 10 },
-  lobo: { nome: 'Lobo', hp: 130, corre: 9.6, medo: 20, pele: 1, carne: 1, preco: 14, larg: 0.32, comp: 0.75, altura: [0.1, 1], peito: 0.62, dano: 14, bravo: 22, cacador: ['corca', 'lebre'] },
+  javali: { nome: 'Javali', hp: 230, corre: 8.8, medo: 13, pele: 1, carne: 4, preco: 34, larg: 0.4, comp: 0.8, altura: [0.1, 1], peito: 0.55, dano: 22, bravo: 10 },
+  lobo: { nome: 'Lobo', hp: 130, corre: 9.6, medo: 20, pele: 1, carne: 1, preco: 21, larg: 0.32, comp: 0.75, altura: [0.1, 1], peito: 0.62, dano: 14, bravo: 22, cacador: ['corca', 'lebre'] },
   raposa: { nome: 'Raposa', hp: 40, corre: 9.8, medo: 20, pele: 1, carne: 0, preco: 13, larg: 0.24, comp: 0.5, altura: [0, 0.62], peito: 0.34, cacador: ['lebre'] },
-  urso: { nome: 'Urso', hp: 720, corre: 9.2, medo: 0, pele: 2, carne: 8, preco: 42, larg: 0.6, comp: 1.1, altura: [0.1, 1.45], peito: 0.85, dano: 36, bravo: 14 },
+  urso: { nome: 'Urso', hp: 720, corre: 9.2, medo: 0, pele: 2, carne: 8, preco: 90, larg: 0.6, comp: 1.1, altura: [0.1, 1.45], peito: 0.85, dano: 36, bravo: 14 },
   lebre: { nome: 'Lebre', hp: 14, corre: 10, medo: 14, pele: 1, carne: 1, preco: 4, larg: 0.2, comp: 0.3, altura: [0, 0.42], peito: 0.18 },
 };
 const VIDA = { skogar: [['cervo', 1, 'corca', 3], ['cervo', 1, 'corca', 4], ['cervo', 2], ['corca', 3], ['javali', 3], ['javali', 2], ['javali', 1], ['lobo', 4], ['lobo', 3], ['raposa', 1], ['raposa', 1], ['raposa', 2], ['urso', 1], ['urso', 1], ['lebre', 3], ['lebre', 2], ['lebre', 2], ['lebre', 3]], vetrheim: [['lobo', 4], ['lobo', 3], ['urso', 1], ['lebre', 3], ['lebre', 2], ['cervo', 2], ['raposa', 1]], galdrheim: [['cervo', 1, 'corca', 2], ['corca', 3], ['lebre', 3], ['lebre', 2], ['raposa', 1], ['javali', 2], ['lobo', 2]], eldmark: [['javali', 2], ['javali', 2], ['raposa', 2], ['urso', 1], ['lebre', 2]], hrafnvik: [['corca', 3], ['lebre', 2], ['lebre', 2], ['raposa', 1]] };
