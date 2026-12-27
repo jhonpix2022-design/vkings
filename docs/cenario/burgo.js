@@ -14,6 +14,7 @@ const nuvem = (u, v, k, n = 4) => { let s = 0, a = 0.5; for (let o = 0; o < n; o
 function tecer(cen, nome, N, f, forca) { // f(u, v) devolve [altura, r, g, b, aspereza]
   const alt = new Float32Array(N * N), c = new Uint8Array(N * N * 4), n = new Uint8Array(N * N * 4), o = new Uint8Array(N * N * 4), b = (x) => clamp(x) * 255;
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = j * N + i, [h, r, g, l, q] = f(i / N, j / N); alt[p] = h; c.set([b(r), b(g), b(l), 255], p * 4); o.set([255, b(q), 0, 255], p * 4); }
+  { let a = 9, z = -9; for (const h of alt) { a = Math.min(a, h); z = Math.max(z, h); } for (let p = 0; p < N * N; p++) o[p * 4 + 2] = b((alt[p] - a) / (z - a)); } // altura, para o relevo de perto
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const p = j * N + i, x = (alt[j * N + (i + 1) % N] - alt[j * N + (i + N - 1) % N]) * forca, y = (alt[((j + 1) % N) * N + i] - alt[((j + N - 1) % N) * N + i]) * forca, l = Math.hypot(x, y, 1); n.set([(-x / l * 0.5 + 0.5) * 255, (y / l * 0.5 + 0.5) * 255, (1 / l * 0.5 + 0.5) * 255, 255], p * 4); }
   const t = (d, s) => { const x = new THREE.DataTexture(d, N, N); x.wrapS = x.wrapT = THREE.RepeatWrapping; x.magFilter = THREE.LinearFilter; x.minFilter = THREE.LinearMipmapLinearFilter; x.generateMipmaps = true; x.anisotropy = 8; if (s) x.colorSpace = THREE.SRGBColorSpace; x.needsUpdate = true; return x; };
   cen.tex[nome] = { cor: t(c, 1), normal: t(n), orm: t(o) };

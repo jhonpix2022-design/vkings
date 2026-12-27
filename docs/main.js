@@ -17,7 +17,7 @@ import { Controle } from './controle.js'; import { Mundo, PAINEIS } from './mund
 import { Contas, temSaga } from './mundo/conta.js';
 import { aquecer, compilar } from './cenario/preparo.js'; import { FOLGA } from './chars/fusao.js';
 import { assentarMundo } from './cenario/assentar.js';
-import { mirar } from './mundo/flechas.js';
+import { fora } from './mundo/foras.js'; import { difuso } from './cenario/realce.js'; import { mirar } from './mundo/flechas.js';
 
 const $ = (s) => document.querySelector(s), body = document.body;
 const touch = matchMedia('(pointer:coarse)').matches; body.classList.toggle('touch', touch);
@@ -47,7 +47,7 @@ function resize() {
 }
 function sombra(n) { if (sun.shadow.mapSize.x === n) return; sun.shadow.mapSize.set(n, n); sun.shadow.map?.dispose(); sun.shadow.map = null; }
 function poupar(n) { // sem fôlego e já no piso de HD: corta efeitos, não a nitidez
-  poupa = n; const q = Q[qn]; atmosfera.enabled = qn !== 'baixa' && n < 2; atmosfera.qualidade(qn === 'alta' && n < 1); sombra(n < 1 ? q.shadow : Math.min(q.shadow, 1024)); G.world?.setGrass(n < 1 ? q.grass : Math.round(q.grass * (n < 2 ? 0.5 : 0.25))); G.world?.quadro(camera.position, true);
+  poupa = n; const q = Q[qn]; U.uDet.value = qn === 'baixa' || n > 1 ? 0 : 1; atmosfera.enabled = qn !== 'baixa' && n < 2; atmosfera.qualidade(qn === 'alta' && n < 1); atmosfera.espelhos = n < 1 && !(touch && qn !== 'alta'); sombra(n < 1 ? q.shadow : Math.min(q.shadow, 1024)); G.world?.setGrass(n < 1 ? q.grass : Math.round(q.grass * (n < 2 ? 0.5 : 0.25))); G.world?.quadro(camera.position, true);
 }
 function setQ(n) { qn = n; store.set('imagem', n); scale = teto = 1; ritmo.espera = 4; ritmo.mau = ritmo.bom = 0; const q = Q[n]; bloom.enabled = q.bloom; grade.uniforms.uNit.value = q.nitidez; U.uDet.value = n === 'baixa' ? 0 : 1; poupar(0); document.querySelectorAll('[data-q]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.q === n)); resize(); }
 function ajustarRitmo(f, cpu = 0) { // uma medida a cada 1,2 s de jogo, mirando 60 quadros. Só corta nitidez se isso render quadros; se não render, devolve
@@ -148,8 +148,8 @@ const ROAD = [[-58, 84], [52, 74], [7, 38], [-56, -8], [28, -72]];
 function spawnAll() {
   G.juntos?.limpar();
   G.enemies.forEach((e) => { scene.remove(e.o); e.o.userData.personagem?.descartar(); }); G.enemies = [];
-  CAMPS.forEach((c, i) => { if (!G.save.lit.includes(i)) for (const [k, x, z] of c) G.enemies.push(new Draugr(G.models, G, k, SITES.pyres[i].x + x, SITES.pyres[i].z + z, 'p' + i, k === 'minion')); }); { const n = {}; for (const e of G.enemies) { n[e.camp] = (n[e.camp] || 0) + 1; e.gid = `${e.camp}_${n[e.camp]}`; } } // gid: mesmo nome no jogo de todo mundo
-  if (!G.save.won) ROAD.forEach(([x, z], i) => G.enemies.push(new Draugr(G.models, G, i > 2 ? 'warrior' : 'minion', x, z, 'r' + i, false))); for (const e of G.enemies) e.gid ||= e.camp;
+  CAMPS.forEach((c, i) => { if (!G.save.lit.includes(i)) c.forEach(([k, x, z], n) => { const g = `p${i}_${n + 1}`, e = new Draugr(fora(G, k, g), G, k, SITES.pyres[i].x + x, SITES.pyres[i].z + z, 'p' + i, false); e.gid = g; G.enemies.push(e); }); }); // gid: mesmo nome e mesma pessoa no jogo de todo mundo
+  if (!G.save.won) ROAD.forEach(([x, z], i) => { const k = i > 2 ? 'warrior' : 'minion', e = new Draugr(fora(G, k, 'r' + i), G, k, x, z, 'r' + i, i % 2 === 1); e.gid = 'r' + i; G.enemies.push(e); });
   G.boss = null; $('#boss').classList.remove('on');
 }
 // o dia corre em todos os reinos; só a noite do Jarl, em Hrafnvik, não passa enquanto ele vive
@@ -161,32 +161,33 @@ function applySave() {
   p.yaw = cam.yaw + Math.PI; cam.at.copy(p.pos).y += 1.6; G.mundo?.aplicar();
 }
 G.onKill = (e) => {
-  if (e.K.vivo) { G.mundo.abateu(e); return; } if (e.camp === 'cerco') G.cerco.caiu(e); if (e.porGuarda) { G.fx.soul(e.pos.x, e.pos.y, e.pos.z); return; }
-  G.save.kills++; { const B = G.mundo.bolsa, o = e.kind === 'jarl' ? 150 : 3 + ((Math.random() * 5) | 0) + (e.kind === 'warrior' ? 5 : 0); B.ouro += o; B.feitos.mortos++; G.audio.moeda(); hud.pop({ x: e.pos.x, y: e.pos.y + 0.5, z: e.pos.z }, `+${o} ouro`, 'big', 2.2); G.lacos.feito('mortos'); } if (G.vila && G.save.kills % 3 === 0) G.vila.honra(1); G.fx.soul(e.pos.x, e.pos.y, e.pos.z); if (e.kind === 'jarl' && !(e.reflexo && lit() < 3)) return win();
+  if (e.K.vivo && !e.K.mata) { G.mundo.abateu(e); return; } if (e.camp === 'cerco') G.cerco.caiu(e); if (e.porGuarda) return; if (e.saque) { G.mundo.bolsa.ouro += e.saque; hud.nota(`Você recuperou ${e.saque} de ouro`, true); e.saque = 0; }
+  G.save.kills++; { const B = G.mundo.bolsa, o = e.kind === 'jarl' ? 150 : 3 + ((Math.random() * 5) | 0) + (e.kind === 'warrior' ? 9 : 0); B.ouro += o; B.feitos.mortos++; G.audio.moeda(); hud.pop({ x: e.pos.x, y: e.pos.y + 0.5, z: e.pos.z }, `+${o} ouro`, 'big', 2.2); G.lacos.feito('mortos'); } if (G.vila && G.save.kills % 3 === 0) G.vila.honra(1); if (e.kind === 'jarl' && !(e.reflexo && lit() < 3)) return win();
   if (Math.random() < 0.55 || G.pl.hp < 45) { const o = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), new THREE.MeshStandardMaterial({ color: '#e2a93b', emissive: '#ff9a1a', emissiveIntensity: 2.2 })); o.position.copy(e.pos); scene.add(o); mead.push({ o, y: e.pos.y, t: 0 }); }
   if (e.camp[0] === 'p' && !left(e.camp)) hud.toast('Clareira limpa', 'Acenda a fogueira rúnica');
 };
 const left = (c) => G.enemies.filter((e) => e.camp === c && e.alive).length;
-G.onDeath = () => { if (G.mortos) G.mortos.lugarDaQueda = G.mundo.noMar() || G.alem ? null : { x: G.pl.pos.x, z: G.pl.pos.z, yaw: G.pl.yaw, r: G.mundo.casa }; if (G.mundo?.noMar()) { const c = G.pl.causa; G.pl.causa = null; if (G.pl.molhado) return G.mundo.derrota(...({ tubarao: ['O tubarão venceu', 'O mar ficou com metade do que você tinha', 'nos dentes de um tubarão'], orca: ['As orcas venceram', 'O mar ficou com metade do que você tinha', 'lutando com orcas'], morsa: ['A morsa venceu', 'O mar ficou com metade do que você tinha', 'no gelo, contra uma morsa'] }[c] || ['O mar levou você', 'E ficou com metade do que você tinha', 'no fundo do mar'])); return G.mundo.derrota('Você tombou no convés', 'Os piratas levaram metade do que você tinha', 'num convés pirata'); } const L = G.lendas, perdas = G.arsenal.perder(0.5), hist = L.temHistoria(), q = G.enemies.filter((e) => e.alive && e.dist < 9).sort((a, b) => a.dist - b.dist)[0], saga = G.save, causa = q?.kind === 'jarl' ? 'diante do Jarl Hrafnar' : q?.K.vivo ? 'com a espada na mão' : q ? 'cercado de draugar' : 'longe de casa'; G.audio.horn(); hud.toast('Você tombou', G.arsenal.contar(perdas), 3.4); if (hist) $('#breu').classList.add('on'); setTimeout(() => { if (G.save !== saga || G.mode === 'load') return $('#breu').classList.remove('on'); if (hist) { G.valhalla.entrar(causa); return; } G.renascer(); if (G.mode === 'over') G.mode = 'play'; }, 3800); };
+G.onDeath = () => { if (G.mortos) G.mortos.lugarDaQueda = G.mundo.noMar() || G.alem ? null : { x: G.pl.pos.x, z: G.pl.pos.z, yaw: G.pl.yaw, r: G.mundo.casa }; if (G.mundo?.noMar()) { const c = G.pl.causa; G.pl.causa = null; if (G.pl.molhado) return G.mundo.derrota(...({ tubarao: ['O tubarão venceu', 'O mar ficou com metade do que você tinha', 'nos dentes de um tubarão'], orca: ['As orcas venceram', 'O mar ficou com metade do que você tinha', 'lutando com orcas'], morsa: ['A morsa venceu', 'O mar ficou com metade do que você tinha', 'no gelo, contra uma morsa'] }[c] || ['O mar levou você', 'E ficou com metade do que você tinha', 'no fundo do mar'])); return G.mundo.derrota('Você tombou no convés', 'Os piratas levaram metade do que você tinha', 'num convés pirata'); } const L = G.lendas, perdas = G.arsenal.perder(0.5), hist = L.temHistoria(), q = G.enemies.filter((e) => e.alive && e.dist < 9).sort((a, b) => a.dist - b.dist)[0], saga = G.save, causa = q?.kind === 'jarl' ? 'diante do Jarl Hrafnar' : q?.K.vivo ? 'com a espada na mão' : q ? 'cercado por bandidos' : 'longe de casa'; G.audio.horn(); hud.toast('Você tombou', G.arsenal.contar(perdas), 3.4); if (hist) $('#breu').classList.add('on'); setTimeout(() => { if (G.save !== saga || G.mode === 'load') return $('#breu').classList.remove('on'); if (hist) { G.valhalla.entrar(causa); return; } G.renascer(); if (G.mode === 'over') G.mode = 'play'; }, 3800); };
 G.amanhecer = (h = 0) => { if (!noiteDoJarl()) tod = h; };
 G.renascer = () => { G.casas?.desligar(); const t = tod; applySave(); tod = t; };
-G.jarlRage = (j) => { G.audio.roar(); G.shake(0.8); hud.toast('O Jarl convoca os mortos', '', 2.2); for (const s of [-1, 1]) { const e = new Draugr(G.models, G, 'minion', j.pos.x + s * 5, j.pos.z + 3, 'boss', true); e.gid = 'b' + (G.nGid = (G.nGid || 0) % 900 + 1); G.enemies.push(e); e.rise(); } };
-function win() { G.save.won = true; G.lacos.comemorar('jarl', 'hrafnvik'); G.lendas.pesou('jarl'); G.arsenal.achou('gram', 'Estava no túmulo'); keep(); G.pl.hp = G.pl.maxHp; G.slow = 1.2; G.audio.horn(); $('#boss').classList.remove('on'); G.enemies.forEach((e) => { if (e.alive && e.camp === 'boss') e.die(); }); setTimeout(() => { G.pl.state = 'cheer'; G.pl.t = 0; G.pl.an.play('Cheer', { once: true }); hud.toast('A ilha é sua', `${G.save.kills} draugar abatidos em ${Math.max(1, Math.round(G.save.time / 60))} min`, 8); }, 1800); }
+G.jarlRage = (j) => { G.audio.roar(); G.shake(0.8); hud.toast('O Jarl chama os matadores', '', 2.2); for (const s of [-1, 1]) { const g = 'b' + (G.nGid = (G.nGid || 0) % 900 + 1), e = new Draugr(fora(G, 'minion', g), G, 'minion', j.pos.x + s * 5, j.pos.z + 3, 'boss', true); e.gid = g; G.enemies.push(e); e.rise(); } };
+G.trocarRostos = () => { G.enemies = G.enemies.map((e) => { if (!e.K.mata || e.K.chefe || e.reflexo || !e.alive || !e.gid || !['idle', 'buried'].includes(e.state) || !/^[pr]\d/.test(e.gid)) return e; const n = new Draugr(fora(G, e.kind, e.gid), G, e.kind, e.home.x, e.home.z, e.camp, e.state === 'buried'); n.gid = e.gid; scene.remove(e.o); e.o.userData.personagem?.descartar(); e.gone = true; e.mats.forEach((m) => m.dispose()); return n; }); }; // quando todos os personagens terminam de chegar, cada bandido ganha o seu próprio rosto
+function win() { G.save.won = true; G.lacos.comemorar('jarl', 'hrafnvik'); G.lendas.pesou('jarl'); G.arsenal.achou('gram', 'Estava no covil do Jarl'); keep(); G.pl.hp = G.pl.maxHp; G.slow = 1.2; G.audio.horn(); $('#boss').classList.remove('on'); G.enemies.forEach((e) => { if (e.alive && e.camp === 'boss') e.die(); }); setTimeout(() => { G.pl.state = 'cheer'; G.pl.t = 0; G.pl.an.play('Cheer', { once: true }); hud.toast('A ilha é sua', `${G.save.kills} bandidos abatidos em ${Math.max(1, Math.round(G.save.time / 60))} min`, 8); }, 1800); }
 function light(f) {
   const p = G.pl; p.state = 'use'; p.t = 0; p.v.set(0, 0, 0); p.yaw = Math.atan2(f.x - p.pos.x, f.z - p.pos.z); p.an.play('Interact', { once: true, speed: 1.2 });
   setTimeout(() => { if (f.lit) return; f.lit = true; const b = BLESS[lit()]; G.save.lit.push(f.index); G.vila?.honra(8); b[2](p); p.hp = p.maxHp; keep(); G.fx.burst(f.x, f.y, f.z); G.audio.ignite(); G.shake(0.5); hud.toast(b[0], b[1]); }, 550);
 }
 function quest(dt) {
   const p = G.pl; let ask = '', tecla = false;
-  if (!p.dead) for (const f of G.world.pyres) if (!f.lit && Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < 3.6) { const n = left('p' + f.index); if (n) ask = `Ainda há ${n} draugar por perto`; else { ask = 'Acender a fogueira rúnica'; if (p.state === 'move' && input.take('use')) light(f); } }
+  if (!p.dead) for (const f of G.world.pyres) if (!f.lit && Math.hypot(f.x - p.pos.x, f.z - p.pos.z) < 3.6) { const n = left('p' + f.index); if (n) ask = `Ainda há ${n} bandidos por perto`; else { ask = 'Acender a fogueira rúnica'; if (p.state === 'move' && input.take('use')) light(f); } }
   const q = !ask && G.mundo?.asks(); if (q) { ask = q.t; tecla = true; if (q.f && input.take('use')) q.f(); }
   $('#ask').hidden = !ask; if (ask) $('#ask span').textContent = ask; $('#ask kbd').hidden = !(tecla || ask.startsWith('Acender'));
   const W = SITES.barrow, dB = Math.hypot(W.x - p.pos.x, W.z - p.pos.z);
   if (lit() === 3 && !G.save.won && !G.boss && dB < 13 && !p.dead) { G.boss = new Draugr(G.models, G, 'jarl', W.x, W.z - 3, 'boss', true); G.boss.gid = 'b0'; G.enemies.push(G.boss); G.boss.rise(); G.audio.roar(); G.shake(1); $('#boss').classList.add('on'); }
   if (G.boss) hud.set('#boss', G.boss.hp / G.boss.max);
   const near = G.world.pyres.filter((f) => !f.lit).map((f) => Math.round(Math.hypot(f.x - p.pos.x, f.z - p.pos.z))).sort((a, b) => a - b)[0];
-  const mt = G.mundo?.meta(); if (mt) hud.goal(...mt); else if (G.save.won) hud.goal('O Jarl descansa', 'Explore a ilha à vontade'); else if (G.boss?.kind === 'jarl') hud.goal('Derrote o Jarl', ''); else if (lit() === 3) hud.goal('Suba até o túmulo do Jarl', `ao norte, ${Math.round(dB)} m`); else hud.goal('Acenda as fogueiras rúnicas', `${lit()} de 3 acesas, a mais próxima a ${near} m`);
-  $('#kills').textContent = G.save.kills > 1 ? `${G.save.kills} draugar abatidos` : G.save.kills ? '1 draugr abatido' : '';
+  const mt = G.mundo?.meta(); if (mt) hud.goal(...mt); else if (G.save.won) hud.goal('O Jarl caiu', 'Explore a ilha à vontade'); else if (G.boss?.kind === 'jarl') hud.goal('Derrote o Jarl', ''); else if (lit() === 3) hud.goal('Suba até o covil do Jarl', `ao norte, ${Math.round(dB)} m`); else hud.goal('Acenda as fogueiras rúnicas', `${lit()} de 3 acesas, a mais próxima a ${near} m`);
+  $('#kills').textContent = G.save.kills > 1 ? `${G.save.kills} bandidos abatidos` : G.save.kills ? '1 bandido abatido' : '';
   mead = mead.filter((m) => { m.t += dt; const d = m.o.position.distanceTo(p.pos); m.o.rotation.y += dt * 2; if (d < 3.2) m.o.position.lerp(new THREE.Vector3(p.pos.x, p.pos.y + 1, p.pos.z), 1 - Math.exp(-dt * 7)); else m.o.position.y = m.y + 0.6 + Math.sin(m.t * 2.5) * 0.12; if (d < 1.3 && !p.dead) { p.hp = Math.min(p.maxHp, p.hp + 24); G.fx.heal(p.pos.x, p.pos.y, p.pos.z); G.audio.drink(); hud.pop(p.pos, '+24', 'big', 2.2); scene.remove(m.o); return false; } if (m.t > 50) { scene.remove(m.o); return false; } return true; });
 }
 
@@ -271,7 +272,7 @@ async function boot(data) {
   try {
     const bar = $('#load i'); const pg = [0, 0], anda = () => { bar.style.width = pg[0] * 25 + pg[1] * 35 + '%'; }, cen = new Cenario(renderer); [G.models] = await Promise.all([loadModels((p) => { pg[0] = p; anda(); }), cen.carregar((p) => { pg[1] = p; anda(); })]); await new Promise((r) => setTimeout(r, 30));
     G.cen = cen; G.world = buildWorld(scene, cen, Q[qn]); bar.style.width = '66%'; await new Promise((r) => setTimeout(r, 30)); erguer(G, cen); bar.style.width = '74%'; await new Promise((r) => setTimeout(r, 30));
-    try { await prepararElenco(G, renderer, { ajustar: (m) => tune(m, 'base'), heightAt, slopeAt, collide, blocked, SITES }); } catch (e) { console.warn('Personagens importados indisponíveis; usando os modelos atuais.', e); G.elenco = null; }
+    try { await prepararElenco(G, renderer, { ajustar: (m) => tune(m, 'gente', difuso), heightAt, slopeAt, collide, blocked, SITES }); } catch (e) { console.warn('Personagens importados indisponíveis; usando os modelos atuais.', e); G.elenco = null; }
     G.fx = new FX(scene); G.pl = new Player(G.models, G); scene.add(G.pl.o); const s = data?.save || G.contas.ler(); if (s && Array.isArray(s.lit)) G.save = { ...blank(), ...s };
     new Mundo(G, { touch, hud, keep, body }); try { await G.mundo.preparar(); } catch (e) { console.warn('Mundo:', e); throw e; } G.mundo.pronto = true; hud.marks?.forEach((m) => m.e.remove()); hud.marks = null;
     assentarMundo(G); applySave(); setQ(qn); avisarPlaca(); botoes(); G.contas.mostrarQuem();

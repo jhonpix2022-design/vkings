@@ -1,5 +1,5 @@
 // A história do jogador: a chegada na praia (que ensina a andar, lutar, falar e navegar) e quatro caminhos livres que se cruzam.
-import { Draugr } from '../actors.js';
+import { fora } from './foras.js'; import { Draugr } from '../actors.js';
 import { heightAt } from '../world.js';
 import { ITENS } from './arsenal.js';
 import { PRAIA, PERGUNTA, VOLTA, CAMINHOS, CENAS, FINS, DICAS } from '../vila/falas-historia.js';
@@ -19,7 +19,7 @@ export class Historia {
   }
   destino() { const c = this.C, { G, M } = this; if (G.alem || !c || M.noMar()) return this.h.cena === 'praia' ? { x: 0, z: 140 } : null; if (c.r !== M.casa) return G.reinos.find((r) => r.id === M.casa).porto.fim; if (c.quem) return this.alvo; if (c.fogos) return G.world.pyres.filter((f) => !f.lit).sort((a, b) => dist(a, G.pl.pos) - dist(b, G.pl.pos))[0]; return null; }
   meta() {
-    const { h, C: c, M, G } = this; if (['praia', 'mortos', 'chama'].includes(h.cena) && (M.casa !== 'hrafnvik' || M.noMar())) return null; if (h.cena === 'praia') return ['A chegada', 'Siga até o portão da vila']; if (h.cena === 'mortos') return ['Mortos na praia', 'Lute, ou corra para o portão']; if (h.cena === 'chama') return ['A chegada', 'Alguém vem falar com você']; if (!c || (M.noMar() && c.r === M.casa)) return null; if (M.noMar()) return null;
+    const { h, C: c, M, G } = this; if (['praia', 'mortos', 'chama'].includes(h.cena) && (M.casa !== 'hrafnvik' || M.noMar())) return null; if (h.cena === 'praia') return ['A chegada', 'Siga até o portão da vila']; if (h.cena === 'mortos') return ['Ladrão na praia', 'Lute, ou corra para o portão']; if (h.cena === 'chama') return ['A chegada', 'Alguém vem falar com você']; if (!c || (M.noMar() && c.r === M.casa)) return null; if (M.noMar()) return null;
     if (c.r !== M.casa) return [c.t, `Navegue até ${CASA[c.r]}. O píer fica na praia`]; if (c.conta) return [c.t, `${c.d}: ${Math.min(c.n, this.feitos(c.conta) - (h.ini ?? this.feitos(c.conta)))} de ${c.n}`]; if (c.luta) { const n = this.briga?.filter((e) => e.alive).length; return [c.t, n ? `${n} de pé` : c.d]; } if (c.quem && this.alvo) return [c.t, `${c.d}, a ${Math.round(dist(this.alvo, G.pl.pos))} m`]; return [c.t, c.d];
   }
   noMapa(ponto) { const c = this.C, r = c && this.G.reinos.find((q) => q.id === c.r); if (r) ponto(r.porto.fim.x + 24, r.porto.fim.z - 24, '#6d3fa0', c.t, 7); }
@@ -47,7 +47,7 @@ export class Historia {
   opcoes(n, v) { return n === this.porta() && v.r?.id === 'hrafnvik' && ['livre', 'velho'].includes(this.h.cena) ? [{ t: 'Escolher um caminho', f: () => this.perguntar(n, v, [this.h.fins.length ? VOLTA : PERGUNTA]) }] : this.C && n === this.porta() ? [{ t: 'Mudar de caminho', f: () => this.perguntar(n, v, ['Os fios se cortam e se amarram. Para onde agora?']) }] : []; }
   chegada(dt) {
     const { h, G } = this, p = G.pl, v = G.vila; if (h.cena === 'praia') {
-      if (this.t > 1.2 && !this.disse) { this.disse = true; G.hud.legenda('', PRAIA.corvo, 4); this.dica('anda', 6); } if (this.t > 5 && (p.pos.z < 153 || this.t > 45) && dist(p.pos, { x: 0, z: 158 }) < 45) { const a = rumo(p.pos, { x: 0, z: 140 }) + 0.5; let x = p.pos.x + Math.sin(a) * 7, z = p.pos.z + Math.cos(a) * 7; if (heightAt(x, z) < 0.6) { x = 0; z = 146; } const e = new Draugr(G.models, G, 'minion', x, z, 'missao', true); e.gid = null; e.hp = e.max = 46; G.enemies.push(e); e.rise(); this.mortos = e; h.cena = 'mortos'; this.t = 0; G.hud.legenda('Guarda', PRAIA.guarda[0], 4); G.audio.voz('m', 3, 0.8, 3); setTimeout(() => this.dica('luta', 7), 1500); } return; }
+      if (this.t > 1.2 && !this.disse) { this.disse = true; G.hud.legenda('', PRAIA.corvo, 4); this.dica('anda', 6); } if (this.t > 5 && (p.pos.z < 153 || this.t > 45) && dist(p.pos, { x: 0, z: 158 }) < 45) { const a = rumo(p.pos, { x: 0, z: 140 }) + 0.5; let x = p.pos.x + Math.sin(a) * 7, z = p.pos.z + Math.cos(a) * 7; if (heightAt(x, z) < 0.6) { x = 0; z = 146; } const e = new Draugr(fora(G, 'minion', 'praia'), G, 'minion', x, z, 'missao', true); e.gid = null; e.hp = e.max = 66; G.enemies.push(e); e.rise(); this.mortos = e; h.cena = 'mortos'; this.t = 0; G.hud.legenda('Guarda', PRAIA.guarda[0], 4); G.audio.voz('m', 3, 0.8, 3); setTimeout(() => this.dica('luta', 7), 1500); } return; }
     if (h.cena === 'mortos') { const e = this.mortos, longe = e && dist(e.pos, p.pos) > 24; if (!e || !e.alive || longe || this.t > 70 || p.dead) { h.marcas = {}; h.chegou = !e?.alive && !p.dead ? (p.hp < p.maxHp * 0.5 ? 'ferido' : 'ajudou') : 'correu'; if (e?.alive) { G.hud.nota('Os guardas acabaram com ele', false); if (this.G.lacos) e.hurt(999, true); } else this.efeito({ renome: 2, caminho: 2 }); h.cena = 'chama'; this.t = 0; if (v) { v.alarme = 0; for (const n of v.npcs) if (n.fase === 'foge') { n.fase = 'livre'; n.ate = v.t + R() * 4; } } this.M.keep(); } return; }
     if (h.cena === 'chama') { // quem viu tudo vem até você
       if (this.t > 1 && !this.disseF) { this.disseF = true; this.dica('fala', 5); }

@@ -32,7 +32,7 @@ export const LIVROS = [
   ['Tratado das Portas', 'Uma porta aberta à força nunca mais fecha direito.', 'Uma porta aberta pela amizade nunca mais fecha por inteiro.'],
   ['O Corvo Azul', 'O corvo pediu tinta ao céu para não ser confundido com a noite.', 'O céu cobrou uma canção. O corvo ainda está pagando.'],
   ['Remédios para o Mar', 'Contra enjoo, olhe a linha do horizonte.', 'Contra piratas, olhe para trás.', 'Contra saudade não se conhece remédio, mas sopa ajuda.'],
-  ['Dos Três Fogos', 'Os antigos acenderam três fogos para que os mortos soubessem que a casa tinha dono.', 'Quem apaga um fogo empresta a casa. Quem acende, toma de volta.'],
+  ['Dos Três Fogos', 'Os antigos acenderam três fogos para que os ladrões soubessem que a casa tinha dono.', 'Quem apaga um fogo empresta a casa. Quem acende, toma de volta.'],
   ['Mapa das Ruas Tortas', 'Se você se perder, vire à esquerda até ouvir água.', 'A fonte fica no meio de tudo. Sempre ficou, mesmo quando mudou de lugar.'],
   ['Os Navios e Seus Nomes', 'Nunca dê a um navio o nome de quem ficou em terra.', 'Ele vai querer voltar.'],
   ['Receita de Coragem', 'Uma medida de medo, inteira, sem descascar.', 'Ande com ela até a porta. Bata. Está pronto.'],

@@ -28,7 +28,7 @@ export class Chefes {
   }
   limpar(e) { e.gone = true; this.G.scene.remove(e.o); e.o.userData.personagem?.descartar(); e.mats.forEach((m) => m.dispose()); e.eye.dispose(); this.G.enemies = this.G.enemies.filter((x) => x !== e); }
   recomecar() { for (const e of this.G.enemies.filter((x) => x.K.magia && !x.reflexo)) this.limpar(e); this.zonas.forEach((z) => this.apagar(z)); this.zonas = []; if (this.G.boss?.K.magia) this.barra(null); }
-  barra(e) { const { G } = this; if (e) { const C = CHEFES[this.r.id]; if (G.boss !== e) { G.boss = e; $('#boss strong').textContent = C.nome; $('#boss').classList.add('on'); } } else if (G.boss?.K.magia) { G.boss = null; $('#boss').classList.remove('on'); $('#boss strong').textContent = 'Jarl Hrafnar, o Insepulto'; } }
+  barra(e) { const { G } = this; if (e) { const C = CHEFES[this.r.id]; if (G.boss !== e) { G.boss = e; $('#boss strong').textContent = C.nome; $('#boss').classList.add('on'); } } else if (G.boss?.K.magia) { G.boss = null; $('#boss').classList.remove('on'); $('#boss strong').textContent = 'Jarl Hrafnar, Senhor dos Matadores'; } }
   atualizar(dt) {
     this.mover(dt); if ((this.t -= dt) > 0) return; this.t = 0.4; const { G, M } = this, pl = G.pl, r = M.noMar() || G.alem ? null : G.reinos.find((x) => x.id === M.casa && CHEFES[x.id] && dist(x.I, pl.pos) < 260), e = G.enemies.find((x) => x.K.magia && !x.gone);
     this.r = r || (e && this.r); this.d = 1e9; if (!r) { if (e && !e.reflexo) this.limpar(e); this.barra(null); return; }

@@ -1,6 +1,7 @@
 // Mundo: relevo, céu, mar, grama, floresta, vila, barco e fogueiras rúnicas.
 import { naClareira } from './mundo/clareiras.js';
 import * as THREE from 'three';
+import { realcar, espelho } from './cenario/realce.js';
 import { materialSolo } from './cenario/materiais.js'; import { Floresta, capim } from './cenario/plantas.js';
 import * as obras from './cenario/obras.js';
 import * as of from './cenario/oficios.js';
@@ -154,9 +155,9 @@ gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor+uGlowF*pow(fs,5.)*.45,fogFactor);
 export function tune(mat, key = 'base', hook) {
   mat.onBeforeCompile = (s) => {
     s.uniforms.uSunF = U.uSun; s.uniforms.uGlowF = U.uGlow; s.uniforms.uTime = U.uTime;
-    hook?.(s);
+    hook?.(s); if (mat.name.startsWith('obra:')) realcar(s, mat.name.slice(5), U); else if (/^(solo|pedra|cova|lajes)$/.test(key)) s.fragmentShader = espelho(s.fragmentShader);
   };
-  mat.customProgramCacheKey = () => key;
+  const k = mat.name.startsWith('obra:') ? key + '+' : key; mat.customProgramCacheKey = () => k;
   return mat;
 }
 
@@ -203,7 +204,7 @@ function sky() {
 }
 function sea() {
   const m = new THREE.ShaderMaterial({
-    uniforms: U, transparent: true,
+    uniforms: U, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // a água apaga o alfa: é ali que o pós-processo desenha os reflexos
     vertexShader: `varying vec3 vW;varying float vA;uniform float uTime;${MAPFN}${ONDAFN}void main(){vec4 w=modelMatrix*vec4(position,1.);vA=smoothstep(2.2,7.5,-land(w.xz).r)*abrigo(w.xz);vec3 o=mar(w.xz,uTime);w.y+=o.x*vA;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: `varying vec3 vW;varying float vA;uniform float uTime,uFogD;uniform vec3 uSunCol;${NOISE}${MAPFN}${ONDAFN}${SKYFN}
     float wv(vec2 p){return fb(p*.16+uTime*.09)+.5*fb(p*.42-uTime*vec2(.16,.1))+.16*vn(p*2.1+uTime*.7);}
@@ -417,6 +418,6 @@ export function setTime(t, sun, hemi, scene) {
   t = clamp(t, 0, 3); const i = Math.min(2, Math.floor(t)), f = t - i, a = K[i], b = K[i + 1], m = (n) => lerp(a[n], b[n], f);
   U.uSun.value.lerpVectors(a.sun, b.sun, f).normalize(); U.uZen.value.lerpColors(a.zen, b.zen, f); U.uHor.value.lerpColors(a.hor, b.hor, f); U.uGlow.value.lerpColors(a.glow, b.glow, f);
   sun.color.lerpColors(a.sc, b.sc, f); sun.intensity = m('si') * (i === 2 ? 1 - Math.sin(f * Math.PI) * 0.6 : 1); U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity / 3.2);
-  hemi.color.lerpColors(a.hs, b.hs, f); hemi.groundColor.lerpColors(a.hg, b.hg, f); hemi.intensity = m('hi');
+  hemi.color.lerpColors(a.hs, b.hs, f); hemi.groundColor.lerpColors(a.hg, b.hg, f); hemi.intensity = m('hi'); if (scene.environmentIntensity !== undefined) scene.environmentIntensity = 1;
   U.uNight.value = m('night'); U.uAurora.value = m('au'); U.uFogD.value = scene.fog.density = m('fog') * ar.nevoa; scene.fog.color.copy(U.uHor.value);
 }

@@ -50,7 +50,7 @@ export class Portoes {
   }
   diz(v, n, l, o) { v.dizer(n, sort(l).replaceAll('{r}', NOMER[v.r.id]), o); }
   opcoes(n, v) {
-    if (!n.portao) return []; const noite = (this.G.hora || 0) > 2.3; return [{ t: 'O que há lá fora?', f: () => this.G.lacos.dialogo(v, n, 'O que há depois do portão?', noite ? ['Lobos em bando e mortos que não sabem que morreram. Fique perto do fogo.', 'De noite a mata não tem dono. Aqui dentro tem: somos nós.'] : this.G.cerco?.vira(v.r.id) ? ['Vi fumaça onde não mora ninguém. Durma com a arma perto.', 'Os corvos estão calados. Isso nunca é bom.'] : ['De dia, caçadores e mercadores. Quando a luz cair, volte para dentro.', 'Estrada limpa até onde eu vejo. Eu não vejo longe.'], { humor: 0.2, gesto: 'aponta', fim: () => v.marcar(n, 1) }) }];
+    if (!n.portao) return []; const noite = (this.G.hora || 0) > 2.3; return [{ t: 'O que há lá fora?', f: () => this.G.lacos.dialogo(v, n, 'O que há depois do portão?', noite ? ['Lobos em bando e gente que mata por moeda. Fique perto do fogo.', 'De noite a mata não tem dono. Aqui dentro tem: somos nós.'] : this.G.cerco?.vira(v.r.id) ? ['Vi fumaça onde não mora ninguém. Durma com a arma perto.', 'Os corvos estão calados. Isso nunca é bom.'] : ['De dia, caçadores e mercadores. Quando a luz cair, volte para dentro.', 'Estrada limpa até onde eu vejo. Eu não vejo longe.'], { humor: 0.2, gesto: 'aponta', fim: () => v.marcar(n, 1) }) }];
   }
   atualizar(dt) {
     if ((this.t += dt) < 0.35) return; this.t = 0; const { G } = this, v = G.vila, pl = G.pl; if (!v?.r?.portoes || !v.npcs.length || G.mode !== 'play') return; const p = pl.pos;

@@ -8,13 +8,13 @@ import * as L from './falas-mar.js'; import { CAPITAO } from './navio.js';
 const R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * l.length) | 0], ang = (d) => Math.atan2(Math.sin(d), Math.cos(d)), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 // vel/corre: m/s; prof: profundidade normal; ar: de quanto em quanto tempo sobe para respirar; bravo: a que distância ataca quem está na água
 export const MARINHO = {
-  tubarao: { nome: 'Tubarão', hp: 130, vel: 2.6, corre: 9.5, prof: 0.72, dano: 17, bravo: 75, pele: 1, carne: 7, preco: 26, comp: 2.1, larg: 0.5, grupo: [1, 2], salta: 0, fem: 0 },
-  orca: { nome: 'Orca', hp: 320, vel: 3.4, corre: 11.5, prof: 1.5, ar: [9, 16], dano: 32, bravo: 60, pele: 2, carne: 14, preco: 44, comp: 3.2, larg: 0.9, grupo: [3, 4], salta: 0.12, fem: 1 },
+  tubarao: { nome: 'Tubarão', hp: 230, vel: 2.6, corre: 9.5, prof: 0.72, dano: 22, bravo: 75, pele: 1, carne: 7, preco: 26, comp: 2.1, larg: 0.5, grupo: [1, 2], salta: 0, fem: 0 },
+  orca: { nome: 'Orca', hp: 520, vel: 3.4, corre: 11.5, prof: 1.5, ar: [9, 16], dano: 32, bravo: 60, pele: 2, carne: 14, preco: 44, comp: 3.2, larg: 0.9, grupo: [3, 4], salta: 0.12, fem: 1 },
   golfinho: { nome: 'Golfinho', hp: 60, vel: 4, corre: 12, prof: 0.8, ar: [4, 8], pele: 0, carne: 3, preco: 0, comp: 1.2, larg: 0.3, grupo: [4, 6], salta: 0.75, manso: 1, fem: 0 },
   baleia: { nome: 'Baleia', hp: 1600, vel: 1.7, corre: 4.5, prof: 3.6, ar: [16, 26], dano: 0, pele: 0, carne: 40, preco: 0, comp: 6.6, larg: 1.6, grupo: [1, 2], salta: 0.10, manso: 1, fem: 1 },
-  narval: { nome: 'Narval', hp: 150, vel: 2.2, corre: 6.5, prof: 1.1, ar: [8, 14], pele: 1, carne: 8, preco: 34, comp: 2.1, larg: 0.5, grupo: [3, 5], salta: 0, manso: 1, fem: 0 },
-  foca: { nome: 'Foca', hp: 45, vel: 1.8, corre: 7, prof: 0.5, ar: [5, 9], pele: 1, carne: 4, preco: 18, comp: 0.8, larg: 0.25, grupo: [3, 5], salta: 0, manso: 1, terra: 1, fem: 1 },
-  morsa: { nome: 'Morsa', hp: 230, vel: 1.6, corre: 5.5, prof: 0.7, ar: [6, 11], dano: 17, bravo: 9, pele: 2, carne: 12, preco: 38, comp: 1.5, larg: 0.6, grupo: [3, 4], salta: 0, terra: 1, fem: 1 },
+  narval: { nome: 'Narval', hp: 210, vel: 2.2, corre: 6.5, prof: 1.1, ar: [8, 14], pele: 1, carne: 8, preco: 34, comp: 2.1, larg: 0.5, grupo: [3, 5], salta: 0, manso: 1, fem: 0 },
+  foca: { nome: 'Foca', hp: 70, vel: 1.8, corre: 7, prof: 0.5, ar: [5, 9], pele: 1, carne: 4, preco: 18, comp: 0.8, larg: 0.25, grupo: [3, 5], salta: 0, manso: 1, terra: 1, fem: 1 },
+  morsa: { nome: 'Morsa', hp: 400, vel: 1.6, corre: 5.5, prof: 0.7, ar: [6, 11], dano: 23, bravo: 10, pele: 2, carne: 12, preco: 38, comp: 1.5, larg: 0.6, grupo: [3, 4], salta: 0, terra: 1, fem: 1 },
 };
 export const PEIXE = { arenque: { nome: 'arenque', plural: 'arenques', preco: 1.5, n: 64, raio: 4.2, prof: [0.3, 1.2], pula: 0.25 }, bacalhau: { nome: 'bacalhau', plural: 'bacalhaus', preco: 4, n: 24, raio: 4.5, prof: [0.5, 1.6], pula: 0 }, salmao: { nome: 'salmão', plural: 'salmões', preco: 6, n: 20, raio: 4, prof: [0.35, 1.2], pula: 0.7 } };
 const RONDA = ['tubarao', 'golfinho', 'tubarao', 'baleia', 'orca', 'golfinho', 'tubarao', 'orca', 'baleia', 'narval']; // grupos que acompanham quem navega

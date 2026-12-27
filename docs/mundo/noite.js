@@ -1,9 +1,9 @@
-// A noite na mata: olhos no escuro, lobos em bando, mortos que saem da terra e salteadores. Fogo e muros protegem; o amanhecer acaba com tudo.
+// A noite na mata: olhos no escuro, lobos em bando, bandidos de tocaia e salteadores. Fogo e muros protegem; o amanhecer acaba com tudo.
 import * as THREE from 'three';
 import { soloAt, heightAt, slopeAt, blocked } from '../world.js';
-import { Draugr } from '../actors.js'; import { Bicho } from './fauna.js'; import { etiqueta } from './mortos-rede.js';
+import { fora } from './foras.js'; import { Draugr } from '../actors.js'; import { Bicho } from './fauna.js'; import { etiqueta } from './mortos-rede.js';
 const R = Math.random, rr = (a, b) => a + R() * (b - a), sort = (l) => l[(R() * l.length) | 0], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-const CAI = [['A noite caiu', 'A mata agora é dos lobos e dos mortos. Fique perto do fogo ou dentro dos muros'], ['Escureceu', 'Algo anda entre as árvores. Os guardas fecham a roda no portão']];
+const CAI = [['A noite caiu', 'A mata agora é dos lobos e dos ladrões. Fique perto do fogo ou dentro dos muros'], ['Escureceu', 'Alguém anda entre as árvores. Os guardas fecham a roda no portão']];
 const LADROES = [['viloes-18', 'pirata'], ['viloes-11', 'pirata'], ['viloes-03', 'pirata']], PARES = 9;
 export const etiquetaMorto = () => 'n' + etiqueta().slice(1);
 
@@ -22,9 +22,9 @@ export class Noite {
     for (let i = 0; i < n; i++) { const b = new Bicho(F, 'lobo', q.x + rr(-3, 3), q.z + rr(-3, 3), bando); b.branco = this.M.casa === 'vetrheim'; b.ilha = this.M.casa; b.cx = q.x; b.cz = q.z; b.noturno = true; bando.push(b); F.lista.push(b); this.lobos.push(b); }
     G.audio.uivo?.(); F.som(bando[0], 3); G.hud.nota('Uivos muito perto', false); setTimeout(() => { for (const b of bando) if (b.alive && this.ativa) b.atacar(G.pl); }, 2600); return true;
   }
-  mortos(p) {
-    const { G } = this, n = (this.touch ? 2 : 2 + (R() < 0.5 ? 1 : 0)) + Math.min(1, this.forca()), L = []; for (let i = 0; i < n; i++) { const q = this.lugar(p, 6.5, 12, L); if (q) L.push(q); } if (!L.length) return false; G.audio.uivo?.(); G.shake(0.25); G.hud.nota('A terra se mexe', false);
-    L.forEach((q, i) => { const e = new Draugr(G.models, G, i === 0 && this.forca() ? 'warrior' : 'minion', q.x, q.z, 'noite', true); e.gid = etiquetaMorto(); G.enemies.push(e); this.L.push(e); setTimeout(() => { if (e.alive && !e.gone && e.state === 'buried') { e.rise(); G.fx.dust(q.x, e.pos.y, q.z, 14); } }, 700 + i * 650); }); return true;
+  bandidos(p) {
+    const { G } = this, n = (this.touch ? 2 : 2 + (R() < 0.5 ? 1 : 0)) + Math.min(1, this.forca()), L = []; for (let i = 0; i < n; i++) { const q = this.lugar(p, 6.5, 12, L); if (q) L.push(q); } if (!L.length) return false; G.audio.noise?.(1500, 500, 0.5, 0.35); G.hud.nota('Galhos estalam perto de você', false);
+    L.forEach((q, i) => { const g = etiquetaMorto(), k = i === 0 && (this.forca() || R() < 0.25) ? 'warrior' : 'minion', e = new Draugr(fora(G, k, g), G, k, q.x, q.z, 'noite', true); e.gid = g; G.enemies.push(e); this.L.push(e); setTimeout(() => { if (e.alive && !e.gone && e.state === 'buried') e.rise(); }, 700 + i * 650); }); return true;
   }
   salteadores(p) {
     const { G } = this, L = G.lacos, ids = LADROES.slice(0, this.touch ? 2 : 3); if (!L.pronto(...ids.map((x) => x[0]))) return false; const l = L.bando(ids, 'rua', p, 13, 19); if (!l.length) return false; G.hud.toast('Emboscada!', 'Salteadores esperavam no escuro', 3); G.hud.legenda('Salteador', sort(['Bolsa no chão e mãos onde eu veja!', 'Bonita noite para andar sem ninguém por perto.', 'Você ouviu lobos? Eram nós.']), 3.5); return true;
@@ -39,12 +39,12 @@ export class Noite {
   }
   atualizar(dt) {
     const { G, M } = this, pl = G.pl; if (G.mode !== 'play') return; const n = this.ativa, quieto = G.historia?.quieto, p = pl.pos; if (this.era === null) this.era = n;
-    if (n !== this.era) { this.era = n; if (n) { this.prox = rr(16, 30); if (!M.noMar() && !quieto) { G.hud.toast(...sort(CAI), 5); G.audio.uivo?.(); } } else { if (!M.noMar() && !quieto) G.hud.toast('Amanheceu', 'Os mortos voltaram para a terra', 3.5); this.acabar(); } }
+    if (n !== this.era) { this.era = n; if (n) { this.prox = rr(16, 30); if (!M.noMar() && !quieto) { G.hud.toast(...sort(CAI), 5); G.audio.uivo?.(); } } else { if (!M.noMar() && !quieto) G.hud.toast('Amanheceu', 'Os ladrões voltaram para os esconderijos', 3.5); this.acabar(); } }
     if ((this.segT = (this.segT || 0) + dt) > 0.5) { const d = this.segT; this.segT = 0; this.mata = n && !quieto && !pl.dead && this.naMata(p); this.limpar();
-      if (this.mata && !G.cerco?.ativo && pl.state !== 'pesca' && !G.vila.papo) { const luta = G.enemies.some((e) => e.alive && e.dist < 30 && e.state !== 'buried') || (G.fauna?.hostis().length || 0) > 0; if (!luta) this.prox -= d; if (this.prox < 0) { const x = R(), o = x < 0.42 ? ['alcateia', 'mortos'] : x < 0.8 ? ['mortos', 'alcateia'] : ['salteadores', 'mortos']; for (const k of o) if (this[k](p)) break; this.prox = rr(38, 75); } else if (!luta && R() < 0.025) G.audio.uivo?.(); } }
+      if (this.mata && !G.cerco?.ativo && pl.state !== 'pesca' && !G.vila.papo) { const luta = G.enemies.some((e) => e.alive && e.dist < 30 && e.state !== 'buried') || (G.fauna?.hostis().length || 0) > 0; if (!luta) this.prox -= d; if (this.prox < 0) { const x = R(), o = x < 0.42 ? ['alcateia', 'bandidos'] : x < 0.8 ? ['bandidos', 'alcateia'] : ['salteadores', 'bandidos']; for (const k of o) if (this[k](p)) break; this.prox = rr(38, 75); } else if (!luta && R() < 0.025) G.audio.uivo?.(); } }
     this.olhos(dt, !!this.mata);
   }
-  acabar() { const { G } = this; for (const e of this.L) if (e.alive && !e.gone) { G.fx.soul(e.pos.x, e.pos.y, e.pos.z); if (e.gid) G.juntos?.morreu(e.gid); e.alive = false; G.lacos.sumir(e); } this.L = []; G.enemies = G.enemies.filter((e) => !e.gone); for (const b of this.lobos) if (b.alive) { b.estado = 'pasta'; b.alvo = null; b.assustar(G.pl.pos, true); } }
+  acabar() { const { G } = this; for (const e of this.L) if (e.alive && !e.gone) { if (dist(e.pos, G.pl.pos) < 45 && e.state !== 'buried') { if (e.state !== 'foge') { e.state = 'foge'; e.t = 0; } continue; } if (e.gid) G.juntos?.morreu(e.gid); e.alive = false; G.lacos.sumir(e); } this.L = []; G.enemies = G.enemies.filter((e) => !e.gone); for (const b of this.lobos) if (b.alive) { b.estado = 'pasta'; b.alvo = null; b.assustar(G.pl.pos, true); } }
   zerar() { this.L = []; this.era = null; this.prox = 25; const F = this.G.fauna; if (F) for (const b of this.lobos) { if (b.vis) F.guardar(b); F.lista = F.lista.filter((x) => x !== b); } this.lobos = []; }
   limpar() { // quem ficou para trás some longe dos olhos
     const { G } = this, p = G.pl.pos; if (this.L.length) { let f = false; this.L = this.L.filter((e) => { if (e.gone || !e.alive) return false; if (dist(e.pos, p) > 85) { G.lacos.sumir(e); f = true; return false; } return true; }); if (f) G.enemies = G.enemies.filter((e) => !e.gone); }

@@ -18,6 +18,7 @@ export const ESTILO = {
   espada: { L: [M1 + 'Slice_Diagonal', M1 + 'Slice_Horizontal', M1 + 'Stab'], tell: 0.92 },
   lanca: { L: [M1 + 'Stab', M1 + 'Stab', M2 + 'Slice'], alc: 0.95, tell: 1.12 },
   arco: { L: [M1 + 'Slice_Diagonal'], perto: 1 },
+  faca: { L: [M1 + 'Stab', M1 + 'Slice_Diagonal', M1 + 'Stab'], alc: -0.2, tell: 0.9 },
 };
-export const CLIPES_LUTA = [M1 + 'Stab', M2 + 'Slice', M2 + 'Stab', M2 + 'Chop'], CLIPES_INIMIGO = [M1 + 'Stab', M2 + 'Slice', 'Blocking', 'Block_Hit', 'G_ArcoPuxa', 'G_ArcoSolta', 'Spellcast_Raise', 'Throw'];
+export const CLIPES_LUTA = [M1 + 'Stab', M2 + 'Slice', M2 + 'Stab', M2 + 'Chop'], CLIPES_INIMIGO = [M1 + 'Stab', M2 + 'Slice', 'Blocking', 'Block_Hit', 'G_ArcoPuxa', 'G_ArcoSolta', 'Spellcast_Raise', 'Throw', 'G_ParadoArma', 'G_AndaArma', 'G_CorreArma'];
 export const ARQUEIROS = ['viloes-10', 'viloes-25'], LANCEIROS = ['guerreiros-18'];

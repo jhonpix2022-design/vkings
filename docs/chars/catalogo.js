@@ -40,6 +40,7 @@ const TROCAS = {
   'guerreiros-01': Q('placas_04', 'elmo_11', 'machado_04', 'escudo_12', { bracos: 'bracadeira_06', pes: 'bota_05' }), 'guerreiras-08': Q('placas_04', 'elmo_05', 'espada_09', 'escudo_12', { bracos: 'bracadeira_06', pes: 'bota_05' }), 'guerreiros-07': Q('placas_02', 'elmo_11', 'martelo_02', 'escudo_12', { bracos: 'bracadeira_06', pes: 'bota_05' }),
   'reis-01': { torso: 'lendario_04', capa: 'capa_06', mao_d: 'espada_05', pes: 'bota_06', bracos: 'bracadeira_05' }, 'reis-08': { torso: 'placas_03', capa: 'capa_05', mao_d: 'espada_08', bracos: 'bracadeira_07' }, 'reis-27': { torso: 'placas_04', capa: 'capa_06', mao_d: 'espada_09', bracos: 'bracadeira_06' },
   'viloes-27': Q('couro_05', 'elmo_11', 'machado_05', 'escudo_09', { capa: 'capa_03' }), 'viloes-12': { mao_d: 'machado_02', torso: 'couro_04' }, 'viloes-17': { mao_d: 'espada_07', mao_e: 'escudo_08' }, 'viloes-26': { mao_d: 'machado_10' }, 'viloes-18': { torso: 'pele_04', mao_d: 'machado_08' }, 'viloes-21': { torso: 'pele_03', elmo: 'elmo_07', mao_d: 'faca_02' }, 'viloes-10': { torso: 'placas_04', mao_d: 'espada_09' },
+  'viloes-07': { mao_d: 'faca_02', mao_e: null, elmo: null }, 'viloes-28': { mao_d: 'faca_01' }, 'viloes-29': { mao_d: 'faca_01', mao_e: null, costas: null }, 'viloes-06': { torso: 'pele_03', mao_e: null }, 'viloes-30': { torso: 'placas_04', elmo: 'elmo_11', capa: 'capa_06', mao_d: 'machado_12', mao_e: 'escudo_12', costas: null, bracos: 'bracadeira_06', pes: 'bota_05' },
   'monstros-04': { mao_d: 'machado_10', mao_e: 'escudo_09' }, 'monstros-10': { mao_d: 'machado_12', mao_e: 'escudo_12' },
 };
 
@@ -58,7 +59,7 @@ export const PERSONAGENS = Object.entries(CATEGORIAS).flatMap(([cat, C], ci) => 
   const gigante = monstro ? { troll: 2.7, jotun: 3.4, lobisomem: 2.1 }[corpo] : 0;
   return { id: `${cat}-${p2(k)}`, nome, categoria: cat, sexo: monstro ? '-' : sx, estilo, altura: +(gigante ? gigante + (i % 5) * 0.05 : C.altura[0] + (monstro ? (i % 4) * 0.06 : (C.altura[1] - C.altura[0]) * ((i * 7) % 30) / 29)).toFixed(2), pecas,
     cores: Object.fromEntries(Object.entries(CORES).map(([m, l], q) => [m, l[(i * (q + 2) + ci * 3 + Math.floor(i / l.length)) % l.length]])) };
-})).map((p) => (TROCAS[p.id] ? { ...p, pecas: { ...p.pecas, ...TROCAS[p.id] } } : p));
+})).map((p) => (TROCAS[p.id] ? { ...p, pecas: Object.fromEntries(Object.entries({ ...p.pecas, ...TROCAS[p.id] }).filter(([, x]) => x)) } : p));
 export const POR_ID = new Map(PERSONAGENS.map((p) => [p.id, p]));
 // Quem aparece em cada papel do jogo. Enquanto o arquivo não existir, o papel usa o modelo atual.
-export const ELENCO = { jogador: 'herois-02', minion: 'monstros-01', warrior: 'monstros-04', jarl: 'monstros-10', vila: PERSONAGENS.filter((p) => p.categoria === 'npcs').map((p) => p.id) };
+export const ELENCO = { jogador: 'herois-02', minion: 'viloes-07', warrior: 'viloes-17', jarl: 'viloes-30', vila: PERSONAGENS.filter((p) => p.categoria === 'npcs').map((p) => p.id) };

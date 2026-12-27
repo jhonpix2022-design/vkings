@@ -1,0 +1,57 @@
+// Realce das superfícies: relevo de verdade visto de perto, desgaste, brilho nas partes gastas e o céu refletido em tudo.
+import * as THREE from 'three';
+const C = THREE.ShaderChunk, troca = (s, a, b) => { if (!s.includes(a)) console.warn('realce: trecho ausente', a.slice(0, 40)); return s.replace(a, b); };
+// O céu refletido só acrescenta brilho. A luz difusa do cenário já vem do hemisfério; quem usa as duas (gente e bichos) define IBL_DIFUSO.
+C.lights_fragment_maps = troca(C.lights_fragment_maps, 'iblIrradiance += getIBLIrradiance( geometryNormal );', '\n#ifdef IBL_DIFUSO\niblIrradiance += getIBLIrradiance( geometryNormal );\n#endif\n');
+export const difuso = (s) => { s.fragmentShader = '#define IBL_DIFUSO\n' + s.fragmentShader; };
+
+// profundidade do relevo em metros, brilho (menor = mais polido) e quanto a mancha larga quebra a repetição
+export const RELEVO = { cantaria: [0.034, 0.62, 0.35], calcada: [0.042, 0.5, 0.35], reboco: [0.006, 0.8, 0.3], tabua: [0.012, 0.6, 0.5], telha: [0.022, 0.64, 0.5], palha: [0.03, 0.88, 0.45], casca: [0.03, 0.85, 0.4], betula: [0.008, 0.72, 0.35], pano: [0.003, 0.86, 0.25] };
+const LISO = [0, 0.9, 0];
+export function realcar(s, nome, U) {
+  const [h, b, m] = RELEVO[nome] || LISO; s.uniforms.uRel = { value: new THREE.Vector3(h, b, m) }; s.uniforms.uDet = U.uDet; s.uniforms.uMolha = U.uMolha; let f = s.fragmentShader;
+  f = troca(f, '#include <common>', '#include <common>\nuniform vec3 uRel;uniform float uDet,uMolha;');
+  f = troca(f, '#include <map_fragment>', `
+#ifdef USE_MAP
+  vec2 uvP=vMapUv,uvx=dFdx(vMapUv),uvy=dFdy(vMapUv);float dvP=length(vViewPosition),perto=uDet*smoothstep(15.,7.,dvP),alt=.5;vec3 pvx=dFdx(vViewPosition),pvy=dFdy(vViewPosition);
+  #if defined( USE_ROUGHNESSMAP ) && defined( USE_NORMALMAP_TANGENTSPACE )
+  if(perto>.01&&uRel.x>0.){ // anda pela altura da textura até encontrar a superfície: fresta tem fundo, pedra tem volume
+    vec3 Np=normalize(vNormal);
+    #ifdef DOUBLE_SIDED
+    Np*=gl_FrontFacing?1.:-1.;
+    #endif
+    vec3 a1=cross(pvy,Np),a0=cross(Np,pvx),Tp=a1*uvx.x+a0*uvy.x,Bp=a1*uvx.y+a0*uvy.y;float es=inversesqrt(max(max(dot(Tp,Tp),dot(Bp,Bp)),1e-20));vec3 Vp=normalize(vViewPosition),Vt=vec3(dot(Vp,-Tp*es),dot(Vp,-Bp*es),dot(Vp,Np));
+    float dens=sqrt((dot(uvx,uvx)+dot(uvy,uvy))/max(dot(pvx,pvx)+dot(pvy,pvy),1e-12));vec2 passo=-Vt.xy/max(Vt.z,.28)*uRel.x*dens*perto/8.;float cam=1.,ant=1.,hp=0.;vec2 q=uvP;
+    for(int i=0;i<8;i++){hp=textureGrad(roughnessMap,q,uvx,uvy).b;if(hp>=cam)break;ant=cam-hp;q+=passo;cam-=.125;}
+    float dd=hp-cam;if(dd>0.&&cam<1.)q-=passo*(dd/(dd+ant));uvP=q;alt=hp;}
+  #endif
+  vec4 sampledDiffuseColor=textureGrad(map,uvP,uvx,uvy);
+  if(uDet>.5&&uRel.z>0.){vec3 md=textureLod(map,uvP,9.).rgb;float lm=max(dot(md,vec3(.3,.6,.1)),.01);
+    vec2 g=uvP*vec2(1.,.83)+.37;float larga=dot(textureLod(map,g*.21,3.).rgb,vec3(.3,.6,.1))/lm; // manchas largas: a parede deixa de parecer papel repetido
+    sampledDiffuseColor.rgb=max(md*.1,md+(sampledDiffuseColor.rgb-md)*1.24)*mix(1.,clamp(larga,.55,1.45),uRel.z);
+    float fino=dot(textureGrad(map,uvP*4.3,uvx*4.3,uvy*4.3).rgb,vec3(.3,.6,.1))/lm;sampledDiffuseColor.rgb*=mix(1.,clamp(fino,.6,1.4),perto*.42); // grão de perto
+    sampledDiffuseColor.rgb*=mix(1.,mix(.62,1.1,smoothstep(.12,.6,alt)),perto);}
+  diffuseColor*=sampledDiffuseColor;
+#else
+  float alt=.5,perto=0.;vec2 uvP=vec2(0.);
+#endif`);
+  f = troca(f, '#include <roughnessmap_fragment>', `float roughnessFactor=roughness;
+#ifdef USE_ROUGHNESSMAP
+  #ifdef USE_MAP
+  roughnessFactor*=textureGrad(roughnessMap,uvP,uvx,uvy).g;
+  #else
+  roughnessFactor*=texture2D(roughnessMap,vRoughnessMapUv).g;
+  #endif
+#endif
+  roughnessFactor*=mix(1.,uRel.y*mix(1.12,.86,smoothstep(.3,.8,alt)),step(.5,uDet));
+  roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.34),uMolha*.8);diffuseColor.rgb*=1.-.3*uMolha;roughnessFactor=clamp(roughnessFactor,.06,1.);`);
+  f = troca(f, '#include <normal_fragment_maps>', C.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
+  #ifdef USE_MAP
+  vec3 mapN=textureGrad(normalMap,uvP,uvx,uvy).xyz*2.-1.;if(perto>.01){vec2 fN=textureGrad(normalMap,uvP*4.3,uvx*4.3,uvy*4.3).xy*2.-1.;mapN.xy=mapN.xy*(1.+.25*perto)+fN*.4*perto;}
+  #else
+  vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
+  #endif`));
+  s.fragmentShader = espelho(f);
+}
+// o quanto o piso espelha viaja no canal alfa (que ninguém usa em superfície opaca) e o pós-processo desenha ali o que está à volta
+export const espelho = (f) => troca(f, '#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\ngl_FragColor.a=1.-.93*(1.-smoothstep(.1,.46,material.roughness));\n#endif');
