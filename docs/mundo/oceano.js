@@ -24,15 +24,15 @@ const UMA = new Set(['ataca', 'dano', 'morre', 'salta']);
 // segunda passada: desenha o corpo submerso sobre a água, tingido e sumindo com a profundidade
 export function submerso(m, chave, antes) {
   const c = m.clone(); c.transparent = true; c.depthWrite = false; c.forceSinglePass = true; return tune(c, 'sub' + chave, (s) => {
-    antes?.(s); s.uniforms.uMap = U.uMap; s.uniforms.uOrg = U.uOrg; s.uniforms.uMar = U.uMar; s.uniforms.uZen = U.uZen; s.uniforms.uHor = U.uHor;
+    antes?.(s); s.uniforms.uMap = U.uMap; s.uniforms.uOrg = U.uOrg; s.uniforms.uMar = U.uMar; s.uniforms.uBravo = U.uBravo; s.uniforms.uZen = U.uZen; s.uniforms.uHor = U.uHor;
     s.vertexShader = s.vertexShader.replace('uniform float uTime;', '').replace('#include <common>', `#include <common>\nuniform float uTime;${SUPFN}varying vec3 vAg;`).replace('#include <project_vertex>', `#include <project_vertex>
       vec4 wP=vec4(transformed,1.);
       #ifdef USE_INSTANCING
       wP=instanceMatrix*wP;
       #endif
       wP=modelMatrix*wP;float fu=supAgua(wP.xz)-wP.y;vec3 pc=cameraPosition-wP.xyz;float kk=clamp((fu+.12)/max(pc.y,.02),0.,.96);gl_Position=projectionMatrix*viewMatrix*vec4(wP.xyz+pc*step(-.02,fu)*kk,1.);vAg=vec3(fu,pc.y/length(pc),1.);`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAg;uniform vec3 uZen,uHor;').replace('#include <opaque_fragment>', `if(vAg.x<0.)discard;float gr=max(vAg.y,.05),es=vAg.x/gr;vec3 fnd=mix(vec3(.03,.2,.21),vec3(.008,.07,.09),smoothstep(0.,4.,vAg.x))*(uHor*.55+uZen*.55);
-      outgoingLight=mix(outgoingLight*vec3(.5,.86,.92),fnd,1.-exp(-es*.34));diffuseColor.a=exp(-es*.17)*(1.-pow(1.-gr,4.))*smoothstep(0.,.08,vAg.x)*.94;\n#include <opaque_fragment>`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vAg;uniform vec3 uZen,uHor;').replace('#include <opaque_fragment>', `if(vAg.x<0.)discard;float gr=max(vAg.y,.05),es=vAg.x/gr;vec3 fnd=mix(vec3(.022,.125,.13),vec3(.010,.060,.072),smoothstep(0.,3.,vAg.x))*(uHor*.55+uZen*.55);
+      outgoingLight=mix(outgoingLight*vec3(.5,.86,.92),fnd,1.-exp(-es*.55));diffuseColor.a=exp(-es*.30)*(1.-pow(1.-gr,4.))*smoothstep(0.,.08,vAg.x)*.94;\n#include <opaque_fragment>`);
   });
 }
 
@@ -206,7 +206,7 @@ export class Oceano {
   mudar(g, c, r0, r1) { const n = this.G.frota?.bordo, fr = n && Math.abs(n.v) > 2 ? n.yaw : null; for (let k = 0; k < 24; k++) { const a = fr !== null && k < 14 ? fr + rr(-1.3, 1.3) : R() * 6.28, r = rr(r0, r1), x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r; if (!this.livre(x, z, g.esp === 'baleia' ? -6 : -3)) continue; g.x = x; g.z = z; g.yaw = R() * 6.28; g.prox = 0; for (const b of g.l) { b.nascer(x + b.ox, z + b.oz); b.prof = b.E.prof + 5; b.yaw = g.yaw; } return true; } return false; }
   atualizar(dt, camera) {
     this.t += dt; this.quadro++; const { G, t } = this, c = camera.position, pl = G.pl, F = G.frota, titulo = G.mode === 'title', foco = titulo ? c : pl.pos, longe = Math.min(...ILHAS.map((I) => Math.hypot(foco.x - I.x, foco.z - I.z)));
-    { const alvo = titulo ? 0.75 : lerp(0.72, 0.98 + 0.34 * Math.sin(G.save.time / 83) + 0.12 * Math.sin(G.save.time / 31), smooth(130, 280, longe)) + (G.clima?.agora.mar || 0) * smooth(60, 260, longe); U.uMar.value += (alvo - U.uMar.value) * Math.min(1, dt * 0.25); } const alto = U.uMar.value;
+    { const alvo = titulo ? 0.75 : lerp(0.72, 0.98 + 0.34 * Math.sin(G.save.time / 83) + 0.12 * Math.sin(G.save.time / 31), smooth(130, 280, longe)) + (G.clima?.agora.mar || 0) * 0.5 * smooth(60, 260, longe); U.uMar.value += (alvo - U.uMar.value) * Math.min(1, dt * 0.25); const br = titulo ? 0 : clamp((G.clima?.agora.mar || 0) * 2) * smooth(110, 290, longe); U.uBravo.value += (br - U.uBravo.value) * Math.min(1, dt * 0.22); } const alto = U.uMar.value;
     if (pl.state === 'nada') { this.nagua = (this.nagua || 0) + dt; if (this.nagua > 5 && t > (this.farejoT || 0) && soloAt(pl.pos.x, pl.pos.z) < -3) { this.farejoT = t + rr(16, 30); if (longe > 175 || R() < 0.45) this.cheiro(pl); } }
     for (const g of this.grupos) { if (g.col) { for (const b of g.l) if (!b.seco) { g.vis = 1; } this.guiarColonia(g, dt); continue; } const d = Math.hypot(g.x - foco.x, g.z - foco.z), some = g.l.every((b) => b.sumiu); if (d > 300 || some) { if (t > g.prox && longe > (['tubarao', 'golfinho'].includes(g.esp) ? 95 : 190)) { g.prox = t + 2; if (this.mudar(g, foco, d > 9000 ? 45 : 120, 215)) { if (some) g.l.forEach((b) => { b.sumiu = false; }); } } continue; } this.guiar(g, dt, d); }
     let i = 0; for (const b of this.lista) {
@@ -216,8 +216,8 @@ export class Oceano {
     for (const q of this.naufragos) q.atualizar(dt); if (this.naufragos.some((q) => q.fim)) this.naufragos = this.naufragos.filter((q) => !q.fim);
     if (this.cena && (dist(this.cena.q, pl.pos) > 11 || this.t - this.cena.ini > 60)) this.soltarPreso(); this.nadarPeixes(dt, foco, c, longe);
     // borrifo arrancado do alto das ondas e da proa
-    if (longe > 150 && c.y < 40) for (let k = 0; k < 3; k++) if (R() < dt * 40 * alto) { const a = R() * 6.28, r = rr(5, 60), x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r, y = onda(x, z); if (y > 0.92) this.G.fx.dull.add({ x, y: y + 0.05, z, vx: -2.6 + rr(-0.6, 0.6), vy: rr(0.3, 1), vz: -1.4 + rr(-0.6, 0.6), life: 0.9, s: 0.25, grow: 1.1, c: [0.8, 0.87, 0.9], a: 0.22, g: 2 }); }
-    for (const s of F.todos) { if (!s.o.visible || s.perto > 95 || s.afundando) continue; const f = s.C.L * s.k * 0.93, x = s.x + Math.sin(s.yaw) * f, z = s.z + Math.cos(s.yaw) * f, m = s.proaY ?? 0, py = s.y - Math.sin(s.pitch) * -f, q = onda(x, z) - py; s.proaY = q; if (s.grande && s.v > 3 && q > s.C.quilha(0.93) * s.k + 0.12 && q - m > dt * 0.9 && t > (s.bateT || 0)) { s.bateT = t + 0.55; const c1 = Math.cos(s.yaw), s1 = Math.sin(s.yaw), w = clamp(s.v / 10, 0.4, 1.3); for (let j = 0; j < 16; j++) { const l = j % 2 ? 1 : -1; this.G.fx.dull.add({ x: x + c1 * l * 0.5, y: onda(x, z) + 0.1, z: z - s1 * l * 0.5, vx: c1 * l * rr(1, 4) * w + s1 * s.v * 0.5, vy: rr(1.8, 5) * w, vz: -s1 * l * rr(1, 4) * w + c1 * s.v * 0.5, life: rr(0.6, 1.2), s: 0.25, grow: 1.2, c: [0.78, 0.86, 0.9], a: 0.36, g: 9 }); } if (s.perto < 40) G.audio.agua(0.55 * w); } }
+    const bv = U.uBravo.value; if (longe > 150 && c.y < 40) for (let k = 0; k < 3 + bv * 5; k++) if (R() < dt * 40 * alto) { const a = R() * 6.28, r = rr(5, 60), x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r, y = onda(x, z); if (y > 0.92 + bv * 1.1) this.G.fx.dull.add({ x, y: y + 0.05, z, vx: -(2.6 + bv * 6) + rr(-0.6, 0.6), vy: rr(0.3, 1 + bv), vz: -(1.4 + bv * 4) + rr(-0.6, 0.6), life: 0.9, s: 0.25 + bv * 0.35, grow: 1.1 + bv * 1.6, c: [0.8, 0.87, 0.9], a: 0.22, g: 2 }); }
+    for (const s of F.todos) if (s.o.visible && s.perto < 130 && !s.afundando) s.proa(dt, t);
   }
   guardar(b) { b.vis.o.removeFromParent(); (this.pool.get(b.esp) || this.pool.set(b.esp, []).get(b.esp)).push(b.vis); b.vis = null; }
   guiar(g, dt, d) { // o rumo do grupo e o que ele procura

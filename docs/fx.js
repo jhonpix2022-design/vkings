@@ -4,16 +4,17 @@ import * as THREE from 'three';
 class Pool {
   constructor(scene, n, add) {
     this.n = n; this.i = 0; this.p = Array.from({ length: n }, () => ({ life: 0 }));
-    const g = this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 4); this.sz = new Float32Array(n);
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(this.col, 4)); g.setAttribute('aS', new THREE.BufferAttribute(this.sz, 1));
+    const g = this.g = new THREE.BufferGeometry(); this.pos = new Float32Array(n * 3); this.col = new Float32Array(n * 4); this.sz = new Float32Array(n); this.sm = new Float32Array(n);
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3)); g.setAttribute('aC', new THREE.BufferAttribute(this.col, 4)); g.setAttribute('aS', new THREE.BufferAttribute(this.sz, 1)); g.setAttribute('aN', new THREE.BufferAttribute(this.sm, 1));
     this.m = new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { uH: { value: 800 } },
-      vertexShader: 'attribute vec4 aC;attribute float aS;varying vec4 vC;uniform float uH;void main(){vC=aC;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=aS*uH/max(.3,-m.z);}',
-      fragmentShader: 'varying vec4 vC;void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.15,d)*vC.a;if(a<.004)discard;gl_FragColor=vec4(vC.rgb,a);}',
+      transparent: true, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, uniforms: { uH: { value: 800 }, uAmb: { value: 1 } },
+      vertexShader: 'attribute vec4 aC;attribute float aS,aN;varying vec4 vC;varying float vN;uniform float uH;void main(){vC=aC;vN=aN;vec4 m=modelViewMatrix*vec4(position,1.);gl_Position=projectionMatrix*m;gl_PointSize=aS*uH/max(.3,-m.z);}',
+      fragmentShader: `varying vec4 vC;varying float vN;uniform float uAmb;float hs(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float vz(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hs(i),hs(i+vec2(1,0)),f.x),mix(hs(i+vec2(0,1)),hs(i+vec2(1,1)),f.x),f.y);}
+        void main(){float d=length(gl_PointCoord-.5)*2.;float a=smoothstep(1.,.15,d)*vC.a;if(vN>0.){vec2 q=gl_PointCoord+vN*57.;float n=vz(q*4.)*.5+vz(q*9.)*.32+vz(q*21.)*.18;a*=smoothstep(.36+d*.24,.8,n)*1.35;}if(a<.004)discard;gl_FragColor=vec4(vC.rgb*(vN>0.?uAmb:1.),a);}`, // água: gotas e névoa rasgada em vez de bola lisa
     });
     const o = new THREE.Points(g, this.m); o.frustumCulled = false; o.renderOrder = 3; scene.add(o);
   }
-  add(o) { this.p[this.i] = { g: 0, drag: 0, grow: 0, a: 1, max: o.life, ...o }; this.i = (this.i + 1) % this.n; }
+  add(o) { this.sm[this.i] = o.c[2] > 0.8 && o.c[0] > 0.6 && o.s > 0.08 ? 0.05 + Math.random() * 0.95 : 0; this.p[this.i] = { g: 0, drag: 0, grow: 0, a: 1, max: o.life, ...o }; this.i = (this.i + 1) % this.n; }
   update(dt) {
     for (let i = 0; i < this.n; i++) {
       const q = this.p[i]; if (q.life <= 0) { this.sz[i] = 0; continue; }

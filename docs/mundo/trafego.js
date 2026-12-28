@@ -24,7 +24,7 @@ export class Trafego {
     }
   }
   pescar(m, dt) { // fica no lugar puxando a rede; de vez em quando rema para outro ponto
-    if (this.t > m.ate) { m.pesca = !m.pesca; m.ate = this.t + (m.pesca ? rr(25, 60) : rr(8, 16)); if (!m.pesca) for (let k = 0; k < 8; k++) { const a = R() * 6.28, x = m.x + Math.sin(a) * 40, z = m.z + Math.cos(a) * 40; if (soloAt(x, z) < -3.5) { m.rumo = a; break; } } } if (m.perto > 330) return; const n = this.F.bordo; let a = m.rumo ?? m.yaw, foge = n && dist(n, m) < 11 && Math.abs(n.v) > 3; if (foge) a = Math.atan2(m.x - n.x, m.z - n.z);
+    if (this.t > m.ate) { m.pesca = !m.pesca && !this.F.bravo; m.ate = this.t + (m.pesca ? rr(25, 60) : rr(8, 16)); if (!m.pesca) for (let k = 0; k < 8; k++) { const a = R() * 6.28, x = m.x + Math.sin(a) * 40, z = m.z + Math.cos(a) * 40; if (soloAt(x, z) < -3.5) { m.rumo = a; break; } } } if (this.F.bravo && m.pesca) { m.pesca = false; m.ate = this.t + 12; } if (m.perto > 330) return; const n = this.F.bordo; let a = m.rumo ?? m.yaw, foge = n && dist(n, m) < 11 && Math.abs(n.v) > 3; if (foge) a = Math.atan2(m.x - n.x, m.z - n.z);
     const s = soloAt(m.x + Math.sin(m.yaw) * 12, m.z + Math.cos(m.yaw) * 12); if (s > -2.2) { a = m.yaw + 1.4; m.rumo = a; } const e = Math.atan2(Math.sin(a - m.yaw), Math.cos(a - m.yaw)); m.pano = m.pesca && !foge ? 0 : 0.42; m.leme = m.pano ? clamp(e * 1.5, -1, 1) : 0; m.navegar(dt);
     if (m.pesca && m.perto < 60 && R() < dt * 0.7) { const p = m.ponto(1.3, 0, 0.4); this.G.fx.splash(p.x, p.y + 0.2, p.z); }
   }

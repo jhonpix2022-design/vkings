@@ -222,10 +222,10 @@ function moveCamera(dt) {
   }
   cam.d = lerp(cam.d, d, 1 - Math.exp(-dt * (d < cam.d ? 18 : 4)));
   camera.position.set(cam.at.x + sx * cp * cam.d + sz * lado, cam.at.y + Math.sin(cam.pitch) * cam.d, cam.at.z + sz * cp * cam.d - sx * lado);
-  camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.35, soloAt(camera.position.x, camera.position.z) < 0.4 ? onda(camera.position.x, camera.position.z) + (nv ? 0.95 : 0.6) : nv ? 1.1 : 0.75);
+  camera.position.y = Math.max(camera.position.y, heightAt(camera.position.x, camera.position.z) + 0.35, soloAt(camera.position.x, camera.position.z) < 0.4 ? onda(camera.position.x, camera.position.z) + (nv ? 0.95 + U.uBravo.value * 0.7 : 0.6) : nv ? 1.1 : 0.75);
   if (G.casas?.ativo) G.casas.camera(camera.position);
   { const c = camera.position, dc = Math.hypot(c.x - p.x, c.y - p.y - 1.6, c.z - p.z), cola = !nv && !G.pl.dead && ((cam.papo > 0.3 && dc < 1.45) || (!!G.casas?.ativo && dc < 0.85)); if (cola !== !!cam.cola) { cam.cola = cola; G.pl.o.visible = !cola; } } // conversa em lugar apertado: a nuca do herói não tapa quem fala
-  aim.set(cam.at.x + sz * lado - sx * cp * 4, cam.at.y - Math.sin(cam.pitch) * 4, cam.at.z - sx * lado - sz * cp * 4); camera.lookAt(aim);
+  aim.set(cam.at.x + sz * lado - sx * cp * 4, cam.at.y - Math.sin(cam.pitch) * 4, cam.at.z - sx * lado - sz * cp * 4); camera.lookAt(aim); if (nv && U.uBravo.value > 0.02) camera.rotateZ(-Math.cos(nv.yaw + Math.PI - cam.yaw) * nv.roll * 0.22 * U.uBravo.value); // no mar bravo o horizonte inclina com o navio
   cam.shake = Math.max(0, cam.shake - dt * 1.7); const s = cam.shake ** 2 * 0.11, t = G.time * 38; camera.rotation.x += Math.sin(t) * s; camera.rotation.y += Math.sin(t * 1.3 + 2) * s; camera.rotation.z += Math.sin(t * 0.9 + 4) * s * 0.7;
   const f = 60 + (G.sprinting ? 8 : 0) - cam.papo * 12 - cam.mira * 14 + cam.nau * (nv?.turbo ? 6 : 1); cam.fov = lerp(cam.fov, f, 1 - Math.exp(-dt * 5)); camera.fov = cam.fov; camera.updateProjectionMatrix();
 }
@@ -248,7 +248,7 @@ G.step = (raw) => {
     const a = G.pl; G.fx.swing(a.axe, a.state === 'attack' && a.an.t > 0.2 && a.an.t < 0.62, dt);
     acc += dt; const px = G.mode === 'title' ? camera.position : a.pos; const nf = G.world.fires.filter((f) => f.lit).map((f) => [f, Math.hypot(f.x - px.x, f.z - px.z) * (f.vh && f.big ? 0.4 : 1)]).sort((m, n) => m[1] - n[1]);
     while (acc > 0.022) { acc -= 0.022; for (const [f, d] of nf.slice(0, 5)) if (d < 75 && !f.mudo) { const s = f.s || f.torch && 0.36 || (f.big ? 1.9 : 1); G.fx.flame(f.x, f.y, f.z, s); if (f.big) G.fx.flame(f.x, f.y + 0.3, f.z, s); } if (Math.random() < 0.16) G.fx.mote(a.pos, U.uNight.value > 0.6); }
-    lamps.forEach((l, i) => { const f = nf[i]?.[0]; if (!f) { l.intensity = 0; return; } l.position.set(f.x, f.y + (f.torch ? 0.4 : f.big ? 2 : 1.2), f.z); l.intensity = (f.torch ? 9 : f.big ? 75 : 30) * (1 + Math.sin(G.time * 11 + i * 3) * 0.1 + Math.sin(G.time * 23 + i) * 0.07); });
+    lamps.forEach((l, i) => { const f = nf[i]?.[0]; if (!f) { l.intensity = 0; return; } l.color.set(f.luz ? '#ffb469' : '#ff8a3a'); l.position.set(f.x, f.y + (f.torch ? 0.4 : f.big ? 2 : 1.2), f.z); l.intensity = (f.luz ?? (f.torch ? 9 : f.big ? 75 : 30)) * (1 + Math.sin(G.time * 11 + i * 3) * 0.1 + Math.sin(G.time * 23 + i) * 0.07); });
     fumaca(dt); if (G.world.mata.visible) G.world.gaivotas.quadro(G.time);
     G.fx.update(dt); if (G.mode === 'play') tod += clamp(ceu() - tod, -1, 1) * dt * (noiteDoJarl() ? 0.35 : 0.06);
     const pu = 0.65 + Math.sin(G.time * 1.6) * 0.3; G.world.pyres.forEach((f) => f.runes.forEach((m) => { if (f.lit) m.color.setRGB(2.4, 1, 0.25); else m.color.setRGB(0.3 * pu, 1.3 * pu, 2.2 * pu); })); const bk = lit() === 3 ? (G.save.won ? 0.2 : 1.5) : 0.12; G.world.barrow.forEach((m) => m.color.setRGB(2 * bk * pu, 0.35 * bk * pu, 0.2 * bk * pu));

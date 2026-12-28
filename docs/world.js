@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { realcar, espelho } from './cenario/realce.js';
 import { materialSolo } from './cenario/materiais.js'; import { Floresta, capim } from './cenario/plantas.js';
 import * as obras from './cenario/obras.js';
-import * as of from './cenario/oficios.js';
+import * as of from './cenario/oficios.js'; import { encrespado, rendada } from './cenario/agua.js';
 import { REINOS, relevo } from './mundo/ilhas.js';
 
 // ---------- utilidades ----------
@@ -13,7 +13,7 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a)); return t * t * (3 - 2 * t); };
 let seed = 7;
 export const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
-export const semear = (n) => { seed = n; }; // sorteio próprio para cada reino, sem mexer no mapa de Hrafnvik
+export const semear = (n) => { seed = n; }, semente = () => seed; // sorteio próprio para cada reino, sem mexer no mapa de Hrafnvik
 const rr = (a, b) => a + rnd() * (b - a);
 
 const HX = new Int32Array(65536).fill(0x7fffffff), HY = new Int32Array(65536), HV = new Float64Array(65536); // sorteios já feitos: o relevo pergunta sempre pelos mesmos cantos
@@ -109,6 +109,8 @@ export const U = {
   uGlow: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uAurora: { value: 0 },
   uPlayer: { value: new THREE.Vector3() }, uMap: { value: null }, uFogD: { value: 0.005 }, uDet: { value: 1 },
   uOrg: { value: new THREE.Vector2() }, uVerde: { value: new THREE.Vector4(1, 1, 1, 24) }, uMar: { value: 0.75 }, uGelo: { value: 0 }, uTempo: { value: 0 }, uMolha: { value: 0 },
+  uBravo: { value: 0 }, uChuva: { value: 0 }, uOnd: { value: null }, uEsp: { value: null }, // ondulação de tempestade, chuva na água, texturas da água
+  uLuz: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uNau: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) }, uNauD: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // chamas que brilham na água; cascos perto da câmera
 };
 const half = THREE.DataUtils.toHalfFloat;
 for (const I of ILHAS) { const t = I.tex = new Uint16Array(V1 * V1 * 4); for (let p = 0; p < V1 * V1; p++) { t[p * 4] = half(I.H[p]); t[p * 4 + 1] = half(I.M[p]); t[p * 4 + 3] = half(1); } const m = I.mapa = new THREE.DataTexture(t, V1, V1, THREE.RGBAFormat, THREE.HalfFloatType); m.minFilter = m.magFilter = THREE.LinearFilter; m.needsUpdate = true; I.org = new THREE.Vector2(I.x, I.z); }
@@ -118,12 +120,14 @@ export function regiao(x, z) { // capim e espuma leem o mapa da ilha mais próxi
   const I = ilhaPerto(x, z); if (I === atual) return; atual = I; U.uMap.value = I.mapa; U.uOrg.value.copy(I.org); U.uVerde.value.set(...I.verde); U.uGelo.value = I.id === 'vetrheim' ? 1 : 0;
 }
 // ---------- ondas de verdade: a mesma conta no desenho do mar e nos barcos ----------
-const ONDAS = [[0.86, 0.51, 66, 0.62], [-0.3, 0.95, 41, 0.4], [0.9, -0.43, 26, 0.25], [0.6, -0.8, 16.5, 0.13], [0.97, 0.24, 9.5, 0.05]].map(([x, z, l, a]) => { const k = 6.28318 / l; return [x * k, z * k, Math.sqrt(9.8 * k) * 0.85, a]; });
-export function onda(x, z, t = U.uTime.value) { const f = smooth(2.2, 7.5, -soloAt(x, z)) * abrigo(x, z) * U.uMar.value; if (f < 1e-3) return 0; let y = 0; for (const [a, b, w, h] of ONDAS) { const p = a * x + b * z + w * t; y += h * (Math.sin(p) - 0.2 * Math.cos(2 * p)); } return y * f; }
-// perto das ilhas o mar é mais manso: portos e praias ficam abrigados
-const CALMO = [150, 330, 0.5]; function abrigo(x, z) { let d = 1e9; for (const I of ILHAS) d = Math.min(d, Math.hypot(x - I.x, z - I.z)); return lerp(CALMO[2], 1, smooth(CALMO[0], CALMO[1], d)); }
-const ONDAFN = `uniform float uMar;vec3 mar(vec2 p,float t){vec3 r=vec3(0.);float a,c;${ONDAS.map(([a, b, w, h]) => `a=${a.toFixed(6)}*p.x+${b.toFixed(6)}*p.y+${w.toFixed(6)}*t;c=cos(a)+.4*sin(2.*a);r+=${h.toFixed(4)}*vec3(sin(a)-.2*cos(2.*a),c*${a.toFixed(6)},c*${b.toFixed(6)});`).join('')}return r*uMar;}
-float abrigo(vec2 p){float d=1e9;${ILHAS.map((I) => `d=min(d,distance(p,vec2(${I.x.toFixed(1)},${I.z.toFixed(1)})));`).join('')}return mix(${CALMO[2]},1.,smoothstep(${CALMO[0].toFixed(1)},${CALMO[1].toFixed(1)},d));}`;
+const monta = (L) => L.map(([x, z, l, a]) => { const k = 6.28318 / l; return [x * k, z * k, Math.sqrt(9.8 * k) * 0.85, a]; }), BICO = 1.3, MEIO = 1.4693, ALTO = 1.6984; // crista aguda e vale largo, como no mar
+const ONDAS = monta([[0.86, 0.51, 66, 0.62], [-0.3, 0.95, 41, 0.4], [0.9, -0.43, 26, 0.25], [0.6, -0.8, 16.5, 0.13], [0.97, 0.24, 9.5, 0.05]]), BRAVAS = monta([[0.8, 0.6, 118, 1.02], [0.62, 0.78, 71, 0.72], [0.97, -0.22, 43, 0.44], [0.35, 0.94, 27, 0.21]]); // BRAVAS: só com tempestade
+export function onda(x, z, t = U.uTime.value) { const f = smooth(2.2, 7.5, -soloAt(x, z)); if (f < 1e-3) return 0; let y = 0; for (const [a, b, w, h] of ONDAS) y += h * (Math.exp(BICO * Math.sin(a * x + b * z + w * t)) - MEIO); y *= U.uMar.value; const m = U.uBravo.value; if (m > 0.004) { let q = 0; for (const [a, b, w, h] of BRAVAS) q += h * (Math.exp(BICO * Math.sin(a * x + b * z + w * t)) - MEIO); y += q * m; } return y / ALTO * f * abrigo(x, z); }
+// perto das ilhas o mar é mais manso: portos e praias ficam abrigados; em volta da taberna do mar também
+const CALMO = [150, 330, 0.5], TABERNA = [-195, 380]; function abrigo(x, z) { let d = 1e9; for (const I of ILHAS) d = Math.min(d, Math.hypot(x - I.x, z - I.z)); return lerp(CALMO[2], 1, smooth(CALMO[0], CALMO[1], d)) * lerp(1, lerp(0.3, 1, smooth(40, 115, Math.hypot(x - TABERNA[0], z - TABERNA[1]))), U.uBravo.value); }
+const somaGL = (L) => L.map(([a, b, w, h]) => `a=${a.toFixed(6)}*p.x+${b.toFixed(6)}*p.y+${w.toFixed(6)}*t;c=exp(${BICO}*sin(a));r+=${(h / ALTO).toFixed(5)}*vec3(c-${MEIO},vec2(${a.toFixed(6)},${b.toFixed(6)})*(${BICO}*c*cos(a)));`).join('');
+const ONDAFN = `uniform float uMar,uBravo;vec3 mar(vec2 p,float t){vec3 r=vec3(0.),q;float a,c;${somaGL(ONDAS)}q=r*uMar;if(uBravo>.004){r=vec3(0.);${somaGL(BRAVAS)}q+=r*uBravo;}return q;}
+float abrigo(vec2 p){float d=1e9;${ILHAS.map((I) => `d=min(d,distance(p,vec2(${I.x.toFixed(1)},${I.z.toFixed(1)})));`).join('')}return mix(${CALMO[2]},1.,smoothstep(${CALMO[0].toFixed(1)},${CALMO[1].toFixed(1)},d))*mix(1.,mix(.3,1.,smoothstep(40.,115.,distance(p,vec2(${TABERNA[0].toFixed(1)},${TABERNA[1].toFixed(1)})))),uBravo);}`;
 
 export const NOISE = `
 float hsh(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -203,32 +207,46 @@ function sky() {
   const s = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), m); s.frustumCulled = false; s.renderOrder = -2; return s;
 }
 function sea() {
+  U.uOnd.value = encrespado(); U.uEsp.value = rendada();
   const m = new THREE.ShaderMaterial({
     uniforms: U, transparent: true, blending: THREE.CustomBlending, blendSrc: THREE.SrcAlphaFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneMinusSrcAlphaFactor, // a água apaga o alfa: é ali que o pós-processo desenha os reflexos
     vertexShader: `varying vec3 vW;varying float vA;uniform float uTime;${MAPFN}${ONDAFN}void main(){vec4 w=modelMatrix*vec4(position,1.);vA=smoothstep(2.2,7.5,-land(w.xz).r)*abrigo(w.xz);vec3 o=mar(w.xz,uTime);w.y+=o.x*vA;vW=w.xyz;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 vW;varying float vA;uniform float uTime,uFogD;uniform vec3 uSunCol;${NOISE}${MAPFN}${ONDAFN}${SKYFN}
-    float wv(vec2 p){return fb(p*.16+uTime*.09)+.5*fb(p*.42-uTime*vec2(.16,.1))+.16*vn(p*2.1+uTime*.7);}
-    void main(){vec3 v=vW-cameraPosition;float dist=length(v);v/=dist;
-      float e=.25+dist*.006,b=wv(vW.xz);
-      vec3 n=normalize(vec3(-(wv(vW.xz+vec2(e,0))-b)/e*.75,1.,-(wv(vW.xz+vec2(0,e))-b)/e*.75));
-      n=normalize(mix(n,vec3(0,1,0),smoothstep(50.,420.,dist)*.8));
-      vec3 on=mar(vW.xz,uTime)*vA;n=normalize(n-vec3(on.y,0.,on.z)*1.5*smoothstep(500.,60.,dist));
-      float dep=max(0.,-land(vW.xz).r+(b-.8)*.3);
-      float fr=.03+.97*pow(1.-max(dot(-v,n),0.),5.);
-      vec3 r=reflect(v,n);r.y=abs(r.y);
-      vec3 amb=uHor*.5+uZen*.5;
-      vec3 body=mix(vec3(.05,.3,.3),vec3(.008,.06,.085),smoothstep(0.,4.5,dep))*(amb*1.1+.02);
-      vec3 c=mix(body,skyBase(r),fr);
-      c+=uSunCol*pow(max(dot(r,uSun),0.),220.)*3.;
-      vec2 fp=vW.xz+vec2(vn(vW.xz*.7+uTime*.13),vn(vW.xz*.7-uTime*.11+9.))*1.3; // espuma rendada: fios entre bolhas
-      float r1=1.-abs(2.*vn(fp*1.3+uTime*.1)-1.),r2=1.-abs(2.*vn(fp*3.1-uTime*.12)-1.),r3=vn(fp*9.);float renda=pow(r1,3.)*.6+pow(r2,3.)*.45+r3*.22;
-      float sw=sin(dep*3.2-uTime*1.05+vn(vW.xz*.22)*5.)*.5+.5;
-      float foam=smoothstep(1.7,.1,dep)*smoothstep(.48,.9,renda+pow(sw,3.)*.5)+smoothstep(.16,.02,dep)*(.35+.5*r3);
-      float cr=smoothstep(.62,1.25,on.x+(b-.8)*.55);foam+=cr*smoothstep(.40,.92,renda)*.95*smoothstep(300.,70.,dist); // cristas que quebram
-      foam+=smoothstep(.72,.98,vn(vec2(dot(vW.xz,vec2(.51,-.86))*.9,dot(vW.xz,vec2(.86,.51))*.07+uTime*.05)))*smoothstep(.5,.9,r3)*.16*vA*uMar*smoothstep(140.,30.,dist); // riscos do vento
-      body+=vec3(.012,.10,.085)*smoothstep(.2,1.5,on.x)*(amb+uSunCol*.16);c=mix(c,mix(body,skyBase(r),fr),.55*smoothstep(.2,1.5,on.x)); // luz atravessa o alto da onda
-      c=mix(c,(amb*1.2+uSunCol*.22),clamp(foam,0.,.9));
-      float a=mix(.42,.97,smoothstep(0.,2.4,dep));a=max(a,max(fr,foam*.9))*smoothstep(0.,.07,dep);
+    fragmentShader: `varying vec3 vW;varying float vA;uniform float uTime,uFogD,uChuva,uTempo,uNight,uDet;uniform vec3 uSunCol;uniform sampler2D uOnd,uEsp;uniform vec4 uLuz[6];uniform mat4 uNau[4];uniform vec4 uNauD[4];${NOISE}${MAPFN}${ONDAFN}${SKYFN}
+    vec2 soma=vec2(0.);float s2=0.;
+    void camada(vec2 p,float ang,float tam,vec2 anda,float forca){float c=cos(ang),s=sin(ang);vec2 q=vec2(c*p.x+s*p.y,-s*p.x+c*p.y)/tam+anda*uTime/tam;vec4 t=texture2D(uOnd,q);vec2 d=(t.xy-.5)*6.4;soma+=vec2(c*d.x-s*d.y,s*d.x+c*d.y)*forca;s2+=max(0.,t.a*10.-dot(d,d))*forca*forca;}
+    vec2 pingos(vec2 p,float k){vec2 i=floor(p),f=fract(p);float h=hsh(i+k),t=fract(uTime*1.35+h*7.);vec2 d=f-(.5+.5*(vec2(hsh(i+k+3.1+floor(uTime*1.35+h*7.)),hsh(i+k+8.7+floor(uTime*1.35+h*7.)))-.5));float r=length(d),e=r-t*.42;return d/max(r,.02)*cos(e*42.)*smoothstep(.09,0.,abs(e))*(1.-t)*step(h,uChuva);}
+    void main(){vec3 v=vW-cameraPosition;float dist=length(v);v/=dist;vec2 P=vW.xz;
+      float casco=0.,junto=0.;for(int i=0;i<4;i++){vec4 D=uNauD[i];if(D.x<.1)break;vec3 q=(uNau[i]*vec4(vW,1.)).xyz;float u=abs(q.z)/D.x;if(u<1.3&&abs(q.x)<5.){float uu=min(u,1.),k=smoothstep(.95,1.3,u),lb=D.y*(1.-pow(uu,2.6))+.06,qi=pow(uu,4.)*D.w,bo=D.w>1.?1.15+pow(uu,3.)*1.7:.62+pow(uu,3.)*.5,w=lb*pow(clamp((q.y-qi)/(bo-qi),0.,1.),.4);
+        if(u<.985&&abs(q.x)<w-.07)discard; // dentro do casco não há mar
+        float d=max(abs(q.x)-w,(u-1.)*D.x);casco=max(casco,smoothstep(.95+D.z*.5,.0,d)*(.3+.8*D.z)*(1.-k*.4));junto=max(junto,smoothstep(.8,0.,d));}}
+      float cresp=.55+.45*clamp(uMar,0.,1.5)+.5*uBravo;
+      camada(P,.35,3.9,vec2(.42,.06),.050*cresp);camada(P,-.75,9.3,vec2(.85,-.1),.062*cresp);camada(P,1.15,27.,vec2(1.5,.2),.050*cresp);if(uDet>.5)camada(P,2.3,1.45,vec2(.2,.1),.042*cresp*smoothstep(45.,8.,dist));
+      vec3 on=mar(P,uTime)*vA;float H=on.x/(uMar*.95+uBravo*1.75+.2); // altura relativa: 1 = crista bem alta
+      vec2 inc=soma+on.yz*smoothstep(1100.,160.,dist);s2+=.0007+dot(on.yz,on.yz)*.25*smoothstep(160.,1100.,dist);
+      if(uChuva>.03){float p=smoothstep(34.,6.,dist);if(p>0.)inc+=(pingos(P*2.3,1.)+pingos(P*3.7+.4,5.))*.32*p*uChuva;s2+=.006*uChuva*p;}
+      vec3 n=normalize(vec3(-inc.x,1.,-inc.y));float dep=max(0.,-land(P).r+vW.y*.4);
+      float sg=sqrt(s2+.0009*min(dist,300.)*.03),nv=max(dot(-v,n),.03),fr=.02+.98*pow(1.-nv,5.*exp(-2.69*sg))/(1.+22.7*pow(sg,1.5));
+      vec3 r=reflect(v,n);r.y=abs(r.y)*(1.-sg*.4)+sg*.22;r=normalize(r);
+      vec3 amb=uHor*.5+uZen*.5,ceu=skyBase(r);ceu*=.86+.3*texture2D(uEsp,r.xz/(r.y+.35)*.11+uTime*.002).b*(1.-uTempo*.4);
+      float sol=1.-uTempo*.97;vec3 luz=amb*.95+uSunCol*max(uSun.y,.08)*.3*sol;
+      vec3 fundo=mix(vec3(.010,.062,.074),vec3(.022,.056,.058),uTempo),raso=vec3(.05,.27,.25);
+      vec3 body=mix(raso,fundo,1.-exp(-dep*vec3(1.1,.55,.6)))*luz; // o vermelho some primeiro
+      float cima=max(0.,H+.25),contra=pow(max(dot(v,normalize(vec3(uSun.x,uSun.y*.3,uSun.z))),0.),4.); // luz que atravessa o alto da onda
+      body+=vec3(.018,.15,.12)*(luz*.5*cima*pow(max(0.,dot(-v,n)),2.)+uSunCol*sol*.55*cima*contra)*smoothstep(1.5,6.,dep)*(1.-junto*.6);
+      vec3 c=mix(body*(1.-junto*.35),ceu,fr);
+      vec3 h=normalize(uSun-v);float nh=max(dot(n,h),.02),sr=s2+.0016,D=exp(-(1.-nh*nh)/(nh*nh)/sr)/(3.1416*sr*nh*nh*nh*nh);c+=uSunCol*min(D*(.02+.98*pow(1.-max(dot(h,-v),0.),5.))*.3/max(.12,dot(n,uSun)),9.)*sol*sol;
+      // espuma: renda que nasce na crista, escorre pelas costas da onda e some
+      vec2 fp=P+on.yz*2.5;vec4 e1=texture2D(uEsp,fp*.085+uTime*vec2(.006,.004)),e2=texture2D(uEsp,fp*.31-uTime*vec2(.009,.005));float renda=e1.r*.42+e2.r*.26+e1.b*.3+e2.b*.22-.04;
+      float costas=dot(normalize(on.yz+vec2(1e-4)),vec2(.83,.55)),forte=clamp(.10+.34*(uMar-.7)+.62*uBravo,0.,1.);
+      float q=forte*.74*smoothstep(.58,1.2,H+(e1.b-.5)*.9+(e2.b-.5)*.3)+forte*.5*smoothstep(-.35,.75,H)*smoothstep(-.1,.8,costas)*e1.b;q*=vA>.3?1.:vA*3.3;
+      float foam=smoothstep(1.-q*.98,1.36-q*.72,renda+.16)*smoothstep(420.,120.,dist)+forte*.2*smoothstep(.6,1.1,H)*smoothstep(90.,420.,dist);
+      vec2 vt=vec2(dot(P,vec2(.55,-.83))*.21,dot(P,vec2(.83,.55))*.018+uTime*.02);foam+=(smoothstep(.55,.86,texture2D(uEsp,vt).b*.8+e2.a*.28*smoothstep(90.,30.,dist))*.42+smoothstep(.62,.9,texture2D(uEsp,vt*vec2(2.7,1.9)).b*.75+e2.r*.32*smoothstep(90.,30.,dist))*.3)*vA*uBravo*smoothstep(230.,40.,dist); // riscos do vento
+      foam+=smoothstep(1.-casco*.62,1.42-casco*.55,renda+.3)*min(.9,casco*1.4);
+      float sw=sin(dep*3.2-uTime*1.05+e1.b*6.)*.5+.5;foam+=smoothstep(1.8,.1,dep)*smoothstep(.42,.86,renda+pow(sw,3.)*.42)+smoothstep(.17,.02,dep)*(.35+.5*e2.g);
+      foam=clamp(foam,0.,.94);vec3 branco=(amb*1.02+uSunCol*(.10+.2*max(dot(n,uSun),0.))*(1.-uTempo*.6))*(.56+.5*renda+.4*(e1.b-.5)+.3*(e2.b-.5));c=mix(c,branco,foam);
+      for(int i=0;i<6;i++){vec4 L=uLuz[i];if(L.w<=0.)break;vec3 l=L.xyz-vW;float d2=dot(l,l);l/=sqrt(d2);vec3 hh=normalize(l-v);float k=max(dot(n,hh),.02),t2=(1.-k*k)/(k*k),a=s2*1.4+.006,E=exp(-t2/a)/(3.1416*a*k*k*k*k),at=L.w/(1.+d2*.055);
+        c+=vec3(1.,.44,.13)*at*(min(E*(.03+.97*pow(1.-max(dot(hh,-v),0.),5.)),5.)*1.05/(1.+d2*.003)+max(dot(n,l),0.)*(foam*.16+.02));} // tocha na água: risco de fogo que treme
+      float a=mix(.36,.985,1.-exp(-dep*.95));a=max(a,max(fr,foam*.95))*smoothstep(0.,.07,dep);
       float f=1.-exp(-uFogD*uFogD*dist*dist*.55);
       c=mix(c,skyBase(normalize(vec3(v.x,.0,v.z))),f);
       gl_FragColor=vec4(c,max(a,f));}`,
