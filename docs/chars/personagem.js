@@ -77,7 +77,7 @@ export class Personagem {
   mover(k) { const e = k * k * (3 - 2 * k); for (const slot in this.sup) { const s = this.sup[slot]; if (!s.de) continue; if (k >= 1) { this.assentar(slot); continue; } s.g.position.lerpVectors(s.de.p, s.a.p, e); if (slot === 'mao_e' && this.guardado) s.g.position.x += Math.sin(k * Math.PI) * 0.16; s.g.quaternion.slerpQuaternions(s.de.q, s.a.q, e); s.g.scale.setScalar(1); } }
   punho(arco, alvo) { for (const [l, s] of [['L', 'mao_e'], ['R', 'mao_d']]) { const pega = arco || (this.pecas.has(s) && !this.solto(s)); fecharMao(this.rig, l, 1, pega ? null : this.maoModo || 'solta', alvo); } if (!alvo) this.dedosT = 0; }
   gestoDaMao(nome) { // andando, dedos relaxados; correndo, punho frouxo; mão aberta só nos gestos. Os dedos passam de uma pose à outra sem salto
-    const m = /acena|calma|fora|aponta|palma|aquece|conversa|conta|nada|boia|reveren/i.test(nome || '') ? 'aberta' : /corr|dispara|running/i.test(nome || '') ? 'corre' : 'solta'; if (m === (this.maoModo || 'solta')) return; this.maoModo = m; this.punho(false, this.dedos = []); this.dedosT = 0.25;
+    const m = /acena|calma|fora|aponta|palma|aquece|conversa|conta|nada|boia|reveren|olhalonge|espreg/i.test(nome || '') ? 'aberta' : /corr|dispara|running/i.test(nome || '') ? 'corre' : 'solta'; if (m === (this.maoModo || 'solta')) return; this.maoModo = m; this.punho(false, this.dedos = []); this.dedosT = 0.25;
   }
   recolher(sim, ja) { // armas e escudo guardados no corpo (sim) ou em punho; ja: sem o movimento
     if (this.caido || !!this.guardado === !!sim) return false; this.guardado = !!sim; const e = this.estilo.replace(/_l$/, ''); this.estilo = sim && ESTILOS[e + '_l'] ? e + '_l' : e; this.punho();

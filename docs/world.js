@@ -3,7 +3,7 @@ import { naClareira } from './mundo/clareiras.js';
 import * as THREE from 'three';
 import { realcar, espelho } from './cenario/realce.js';
 import { materialSolo } from './cenario/materiais.js'; import { Floresta, capim } from './cenario/plantas.js';
-import * as obras from './cenario/obras.js';
+import { matagal } from './cenario/matagal.js'; import * as obras from './cenario/obras.js';
 import * as of from './cenario/oficios.js'; import { encrespado, rendada } from './cenario/agua.js';
 import { REINOS, relevo } from './mundo/ilhas.js';
 
@@ -113,16 +113,17 @@ export const U = {
   uLuz: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uNau: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) }, uNauD: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // chamas que brilham na água; cascos perto da câmera
 };
 const half = THREE.DataUtils.toHalfFloat;
-for (const I of ILHAS) { const t = I.tex = new Uint16Array(V1 * V1 * 4); for (let p = 0; p < V1 * V1; p++) { t[p * 4] = half(I.H[p]); t[p * 4 + 1] = half(I.M[p]); t[p * 4 + 3] = half(1); } const m = I.mapa = new THREE.DataTexture(t, V1, V1, THREE.RGBAFormat, THREE.HalfFloatType); m.minFilter = m.magFilter = THREE.LinearFilter; m.needsUpdate = true; I.org = new THREE.Vector2(I.x, I.z); }
+for (const I of ILHAS) { const t = I.tex = new Uint16Array(V1 * V1 * 4); for (let p = 0; p < V1 * V1; p++) { t[p * 4] = half(I.H[p]); t[p * 4 + 1] = half(I.M[p]); t[p * 4 + 3] = 0; } const m = I.mapa = new THREE.DataTexture(t, V1, V1, THREE.RGBAFormat, THREE.HalfFloatType); m.minFilter = m.magFilter = THREE.LinearFilter; m.needsUpdate = true; I.org = new THREE.Vector2(I.x, I.z); }
 U.uMap.value = ILHAS[0].mapa;
-let atual = ILHAS[0]; export const ilhaAtual = () => atual;
+let atual = ILHAS[0];
 export function regiao(x, z) { // capim e espuma leem o mapa da ilha mais próxima
   const I = ilhaPerto(x, z); if (I === atual) return; atual = I; U.uMap.value = I.mapa; U.uOrg.value.copy(I.org); U.uVerde.value.set(...I.verde); U.uGelo.value = I.id === 'vetrheim' ? 1 : 0;
 }
 // ---------- ondas de verdade: a mesma conta no desenho do mar e nos barcos ----------
 const monta = (L) => L.map(([x, z, l, a]) => { const k = 6.28318 / l; return [x * k, z * k, Math.sqrt(9.8 * k) * 0.85, a]; }), BICO = 1.3, MEIO = 1.4693, ALTO = 1.6984; // crista aguda e vale largo, como no mar
 const ONDAS = monta([[0.86, 0.51, 66, 0.62], [-0.3, 0.95, 41, 0.4], [0.9, -0.43, 26, 0.25], [0.6, -0.8, 16.5, 0.13], [0.97, 0.24, 9.5, 0.05]]), BRAVAS = monta([[0.8, 0.6, 118, 1.02], [0.62, 0.78, 71, 0.72], [0.97, -0.22, 43, 0.44], [0.35, 0.94, 27, 0.21]]); // BRAVAS: só com tempestade
-export function onda(x, z, t = U.uTime.value) { const f = smooth(2.2, 7.5, -soloAt(x, z)); if (f < 1e-3) return 0; let y = 0; for (const [a, b, w, h] of ONDAS) y += h * (Math.exp(BICO * Math.sin(a * x + b * z + w * t)) - MEIO); y *= U.uMar.value; const m = U.uBravo.value; if (m > 0.004) { let q = 0; for (const [a, b, w, h] of BRAVAS) q += h * (Math.exp(BICO * Math.sin(a * x + b * z + w * t)) - MEIO); y += q * m; } return y / ALTO * f * abrigo(x, z); }
+const ONDA5 = Float64Array.from(ONDAS.flat()), BRAVA4 = Float64Array.from(BRAVAS.flat()); // os mesmos números em fila: onda() roda milhares de vezes por quadro e assim não deixa lixo na memória
+export function onda(x, z, t = U.uTime.value) { const f = smooth(2.2, 7.5, -soloAt(x, z)); if (f < 1e-3) return 0; let y = 0; for (let i = 0; i < ONDA5.length; i += 4) y += ONDA5[i + 3] * (Math.exp(BICO * Math.sin(ONDA5[i] * x + ONDA5[i + 1] * z + ONDA5[i + 2] * t)) - MEIO); y *= U.uMar.value; const m = U.uBravo.value; if (m > 0.004) { let q = 0; for (let i = 0; i < BRAVA4.length; i += 4) q += BRAVA4[i + 3] * (Math.exp(BICO * Math.sin(BRAVA4[i] * x + BRAVA4[i + 1] * z + BRAVA4[i + 2] * t)) - MEIO); y += q * m; } return y / ALTO * f * abrigo(x, z); }
 // perto das ilhas o mar é mais manso: portos e praias ficam abrigados; em volta da taberna do mar também
 const CALMO = [150, 330, 0.5], TABERNA = [-195, 380]; function abrigo(x, z) { let d = 1e9; for (const I of ILHAS) d = Math.min(d, Math.hypot(x - I.x, z - I.z)); return lerp(CALMO[2], 1, smooth(CALMO[0], CALMO[1], d)) * lerp(1, lerp(0.3, 1, smooth(40, 115, Math.hypot(x - TABERNA[0], z - TABERNA[1]))), U.uBravo.value); }
 const somaGL = (L) => L.map(([a, b, w, h]) => `a=${a.toFixed(6)}*p.x+${b.toFixed(6)}*p.y+${w.toFixed(6)}*t;c=exp(${BICO}*sin(a));r+=${(h / ALTO).toFixed(5)}*vec3(c-${MEIO},vec2(${a.toFixed(6)},${b.toFixed(6)})*(${BICO}*c*cos(a)));`).join('');
@@ -137,7 +138,7 @@ float fb(vec2 p){float a=.5,s=0.;for(int i=0;i<4;i++){s+=a*vn(p);p=p*2.03+17.;a*
 export const MAPFN = `
 uniform sampler2D uMap;uniform vec2 uOrg;
 vec2 muv(vec2 w){return ((w-uOrg+${HALF.toFixed(1)})/${CELL.toFixed(4)}+.5)/${V1.toFixed(1)};}
-vec4 land(vec2 w){vec2 u=muv(w);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec4(-8,0,0,1);return texture2D(uMap,u);}
+vec4 land(vec2 w){vec2 u=muv(w);if(u.x<0.||u.y<0.||u.x>1.||u.y>1.)return vec4(-8,0,0,0);return texture2D(uMap,u);}
 `;
 export const SUPFN = `${MAPFN}${ONDAFN}float supAgua(vec2 p){return mar(p,uTime).x*smoothstep(2.2,7.5,-land(p).r)*abrigo(p);}`;
 const SKYFN = `
@@ -289,8 +290,8 @@ export function tirarCirculo(x, z) { // uma árvore ou pedra que saiu do caminho
 }
 export function collide(p, rad) { // empurra p para fora dos obstáculos
   const l = hash.get(key(p.x, p.z));
-  if (l) for (const [x, z, r] of l) { const dx = p.x - x, dz = p.z - z, d = Math.hypot(dx, dz), m = r + rad; if (d < m && d > 1e-4) { p.x = x + dx / d * m; p.z = z + dz / d * m; } }
-  for (const m of moveis) { const dx = p.x - m.x, dz = p.z - m.z, d = Math.hypot(dx, dz), r = m.r + rad; if (d < r && d > 1e-4) { p.x = m.x + dx / d * r; p.z = m.z + dz / d * r; } }
+  if (l) for (let i = 0; i < l.length; i++) { const o = l[i], x = o[0], z = o[1], dx = p.x - x, dz = p.z - z, m = o[2] + rad; if (dx * dx + dz * dz > m * m * 1.001) continue; const d = Math.hypot(dx, dz); if (d < m && d > 1e-4) { p.x = x + dx / d * m; p.z = z + dz / d * m; } }
+  for (const m of moveis) { const dx = p.x - m.x, dz = p.z - m.z, r = m.r + rad; if (dx * dx + dz * dz > r * r * 1.001) continue; const d = Math.hypot(dx, dz); if (d < r && d > 1e-4) { p.x = m.x + dx / d * r; p.z = m.z + dz / d * r; } }
   for (const b of boxes) {
     const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > 200) continue;
     const c = Math.cos(b.a), s = Math.sin(b.a); let u = dx * c - dz * s, v = dx * s + dz * c;
@@ -299,9 +300,10 @@ export function collide(p, rad) { // empurra p para fora dos obstáculos
   }
 }
 
+export const pedras = (x, z) => hash.get(key(x, z)); // troncos e pedras em volta de um ponto
 export function blocked(x, y, z) { // a câmera bateria em pedra, muro ou casa?
   const h = y - heightAt(x, z);
-  if (h < 3) for (const [a, b, r] of hash.get(key(x, z)) || []) if (r >= 0.6 && Math.hypot(x - a, z - b) < r + 0.15) return true;
+  if (h < 3) { const l = hash.get(key(x, z)); if (l) for (let i = 0; i < l.length; i++) { const o = l[i]; if (o[2] >= 0.6 && Math.hypot(x - o[0], z - o[1]) < o[2] + 0.15) return true; } }
   if (h < 5) for (const b of boxes) { if (b.baixo && h > b.baixo) continue; const dx = x - b.x, dz = z - b.z; if (dx * dx + dz * dz > 220) continue; const c = Math.cos(b.a), s = Math.sin(b.a); if (Math.abs(dx * c - dz * s) < b.w + 0.6 && Math.abs(dx * s + dz * c) < b.d + 0.5) return true; }
   return false;
 }
@@ -372,7 +374,7 @@ export function buildWorld(scene, cen, quality) {
   out.seguir = (p) => { // mar e montanhas do horizonte acompanham quem viaja; ilha longe demais não é desenhada
     seaM.position.set(p.x, 0, p.z); const d = Math.hypot(p.x, p.z), k = Math.max(0, 1 - 230 / (d + 1e-3)); fio.position.set(p.x * k, 0, p.z * k); ILHAS.forEach((I, i) => { out.terras[i].visible = Math.hypot(p.x - I.x, p.z - I.z) < 1080; }); };
   let feita = 0; out.setGrass = (n) => { if (out.grass && n && n <= feita) { out.grass.geometry.instanceCount = Math.max(1, Math.round(n / 3.4)); return; } /* menos grama: só desenha menos, sem refazer */ feita = n; if (out.grass) { scene.remove(out.grass); out.grass.geometry.dispose(); } out.grass = n ? capim(cen, n) : null; if (n) scene.add(out.grass); };
-  out.setGrass(quality.grass); const mata = out.mata = new THREE.Group(); scene.add(mata); const floresta = out.floresta = scatter(mata, cen); out.quadro = (p, f) => { mata.visible = Math.hypot(p.x, p.z) < 760; if (mata.visible) floresta.quadro(p, f); };
+  out.setGrass(quality.grass); const mata = out.mata = new THREE.Group(); scene.add(mata); const floresta = out.floresta = scatter(mata, cen), mato = out.mato = matagal(mata, cen, floresta); out.quadro = (p, f) => { mata.visible = Math.hypot(p.x, p.z) < 760; if (mata.visible) { floresta.quadro(p, f); mato.quadro(p, f); } };
   const put = (o, x, z, ry = 0, dy = 0) => { o.position.set(x, heightAt(x, z) + dy, z); o.rotation.y = ry; scene.add(o); return o; };
   const prop = (n, x, z, size, ry = rnd() * 6, r = size * 0.5) => { const o = obras.objeto(cen, n, n === 'barrel' || n === 'crate_A_big' || n === 'resource_lumber' ? size : 1); put(o, x, z, ry); if (r) addCircle(x, z, r); return o; };
 
@@ -415,7 +417,7 @@ export function buildWorld(scene, cen, quality) {
   // estilhaços de barco no túmulo e bandeiras
   for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283, x = W.x + Math.cos(a) * 12.5, z = W.z + Math.sin(a) * 12.5; put(obras.costela(cen, rr(2.6, 3.8)), x, z, -a - Math.PI / 2, 0.3); addCircle(x, z, 0.2); }
   // lugares de trabalho dos moradores (depois de tudo, para não mudar o sorteio do resto do mapa)
-  const L = out.lugares = { casas: hs.map(([x, z, a, l]) => ({ x: x + Math.cos(a) * (l + 1.5), z: z - Math.sin(a) * (l + 1.5), yaw: Math.atan2(-Math.cos(a), Math.sin(a)) })), bancos: [], praia: [2.6, shore - 1.2] };
+  const L = out.lugares = { casas: hs.map(([x, z, a, l]) => ({ x: x + Math.cos(a) * (l + 1.5), z: z - Math.sin(a) * (l + 1.5), yaw: Math.atan2(-Math.cos(a), Math.sin(a)) })), salas: hs.map(([x, z, a, L]) => ({ x, z, a, L })), bancos: [], praia: [2.6, shore - 1.2] };
   put(of.cepo(cen), -6.4, 105.6, 0.4); addCircle(-6.4, 105.6, 0.34);
   put(of.banca(cen), 9.6, 99.2, Math.PI / 2); boxes.push({ x: 9.4, z: 99.2, a: Math.PI / 2, w: 1.25, d: 0.5, baixo: 2.4 }); put(of.varal(cen), -12.5, 127, 0.5); boxes.push({ x: -12.5, z: 127, a: 0.5, w: 1.4, d: 0.35 });
   for (const g of [38, 142, 218, 322]) { const a = g / 57.3, x = Math.cos(a) * 2.85, z = 111 + Math.sin(a) * 2.85, ry = Math.atan2(-x, 111 - z); put(of.banco(cen), x, z, ry); for (const e of [-0.62, -0.2, 0.2, 0.62]) addCircle(x + Math.cos(ry) * e, z - Math.sin(ry) * e, 0.22); for (const e of [-0.4, 0.4]) L.bancos.push({ x: x + Math.cos(ry) * e, z: z - Math.sin(ry) * e, yaw: ry }); }

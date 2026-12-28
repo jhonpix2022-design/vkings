@@ -13,7 +13,6 @@ const TEMAS = [
   { of: 'mata4', serv: 'bebida', oq: 'hidromel e uma cadeira', apos: 'do fogo', falas: ['Fui remador por vinte verões. Agora só remo a colher do ensopado.', 'Sente. Quem chega a pé merece ouvir primeiro e falar depois.', 'Já vi luzes azuis dançando naquele vale. Não bebi naquele dia. Quase nada.'] },
 ];
 const CAVALARICO = ['Cavalo sente medo antes de você. Suba com calma.', 'Assobie e ele vem. Só não vem por cima do mar.', 'No galope ele cansa. Deixe trotar um pouco e ele volta.', 'Corvo é o mais ligeiro. Aurora é a mais bonita, e sabe disso.'];
-const FALAS_G = { rumo: ['Siga a fumaça e você acha a vila.', 'Há outras cabanas na mata. Procure a luz entre as árvores.', 'Volte antes de escurecer, ou fique para o ensopado.'] };
 
 // ---------- construção, na tela de carregamento ----------
 export function erguerCampo(Rn, I, grupo, cen, W) {

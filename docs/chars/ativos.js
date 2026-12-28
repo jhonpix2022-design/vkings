@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
-import { endireitar } from './fusao.js';
+import { endireitar } from './fusao.js'; import { previa } from './previa.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 const pesoTex = (t) => { const m = t.mipmaps; if (m?.length && m[0]?.data) return m.reduce((a, x) => a + x.data.byteLength, 0); const i = t.image; return i?.width ? i.width * i.height * 4 * 1.33 : 0; };
@@ -16,7 +16,7 @@ export class Ativos {
     this.gltf.register((p) => { if (this.semBlob) p.textureLoader = new THREE.TextureLoader(p.options.manager); return { name: 'hrafnvik' }; }); // alguns sites bloqueiam fetch(blob:)
     this.sonda = fetch(URL.createObjectURL(new Blob(['1']))).then(() => { this.semBlob = false; }, () => { this.semBlob = true; });
   }
-  async manifesto() { try { const r = await fetch(this.base + 'manifesto.json'); this.man = r.ok ? await r.json() : null; } catch { this.man = null; } return this.man ||= { personagens: {}, pecas: {}, teste: {}, animacoes: {}, texturas: {} }; }
+  async manifesto() { try { const u = this.base + 'manifesto.json', b = await previa(u)?.catch(() => null), r = b || await fetch(u); this.man = b ? JSON.parse(new TextDecoder().decode(b)) : r.ok ? await r.json() : null; } catch { this.man = null; } return this.man ||= { personagens: {}, pecas: {}, teste: {}, animacoes: {}, texturas: {} }; }
   // prioridade maior sai antes da fila; o mesmo arquivo nunca é baixado duas vezes
   pedir(url, prioridade = 0) {
     let e = this.cache.get(url); if (e) { e.prioridade = Math.max(e.prioridade, prioridade); return e.promessa; }
@@ -31,7 +31,7 @@ export class Ativos {
   }
   // versão empacotada (tools/empacotar.mjs): vários arquivos num só; cada pacote é baixado uma vez e fatiado
   async bruto(url) { const l = this.man?.pacotes?.[url]; if (!l) return null; const [n, ini, tam] = l; let p = (this.pacotes ||= new Map()).get(n);
-    if (!p) { p = fetch(this.base + n).then((r) => { if (!r.ok) throw new Error('pacote ' + r.status); return r.arrayBuffer(); }); p.catch(() => this.pacotes.delete(n)); this.pacotes.set(n, p); } const r = (await p).slice(ini, ini + tam); clearTimeout(p.fim); p.fim = setTimeout(() => this.pacotes.delete(n), 15000); /* solta a memória; se precisar de novo, vem do cache do navegador */ return r; }
+    if (!p) { const busca = () => fetch(this.base + n).then((r) => { if (!r.ok) throw new Error('pacote ' + r.status); return r.arrayBuffer(); }); p = previa(this.base + n)?.catch(busca) || busca(); p.catch(() => this.pacotes.delete(n)); this.pacotes.set(n, p); } const r = (await p).slice(ini, ini + tam); clearTimeout(p.fim); p.fim = setTimeout(() => this.pacotes.delete(n), 15000); /* solta a memória; se precisar de novo, vem do cache do navegador */ return r; }
   end(url) { const v = this.man?.versoes?.[url]; return this.base + (v ? url.replace('@', '-') + '?v=' + v : url); /* no site as pastas não levam arroba: a Cloudflare redireciona esse endereço sem fim */ } // o endereço muda quando o arquivo muda, então o navegador pode guardar para sempre
   async textura(url) { const b = await this.bruto(url); if (b && /\.ktx2$/i.test(url)) return new Promise((ok, no) => this.ktx.parse(b, ok, no)); return /\.ktx2$/i.test(url) ? this.ktx.loadAsync(this.end(url)) : new THREE.TextureLoader().loadAsync(this.end(url)); }
   async local(buffer) { await this.sonda; return this.gltf.parseAsync(buffer, ''); }

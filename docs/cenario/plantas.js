@@ -49,6 +49,7 @@ export function folha(cen, nome, key) {
       { vec2 tx=vMapUv*1024.;float md=.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx))));diffuseColor.a*=1.+max(0.,md)*.28;}
       { vec3 pj=uPlayer+vec3(0.,1.1,0.)-cameraPosition;float kj=clamp(dot(vFogW,pj)/max(dot(pj,pj),.01),0.,.93),dj=length(vFogW-pj*kj);if(dj<.7+.75*fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584)))))discard; } /* ramos entre a câmera e o jogador se abrem */
       if(diffuseColor.a<alphaTest||length(vViewPosition)<1.15)discard;diffuseColor.rgb*=vec3(1.08,.9,.98)*GANHO;`.replace('GANHO', key === 'ramo' ? '2.7' : '1.45').replace(/\{ vec2 tx[^}]*\}/, (x) => (t?.cor ? x : '')))
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=1.85;') /* luz que atravessa a copa: mata cheia sem breu */
       .replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);normal=normalize(normal+(viewMatrix*vec4(uSun,0.)).xyz*.22);vec3 nonPerturbedNormal=normal;');
   });
 }
@@ -68,7 +69,7 @@ function materialImagem(map, n) {
       vec3 dr=vec3(pc.y,0.,-pc.x);vQ=vec2(position.x,position.y);vMapUv=vec2((vi+position.x*.5+.5)/${VISTAS}.,(aT.x+position.y)/${n}.);vNi=dr*position.x*.75+vec3(pc.x,.55,pc.y)*.6;`)
       .replace('#include <project_vertex>', 'vec4 mvPosition=viewMatrix*vec4(ip+dr*position.x*aT.y*es+vec3(0.,position.y*aT.z*es,0.),1.);gl_Position=projectionMatrix*mvPosition;')
       .replace('#include <worldpos_vertex>', 'vec4 worldPosition=vec4(ip+vec3(0.,1.,0.),1.);').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\ntransformedNormal=(viewMatrix*vec4(normalize(vNi),0.)).xyz;');
-    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 im=texture2D(map,vMapUv);diffuseColor.rgb*=vec3(1.06,.92,.98)*im.rgb/max(im.a,.25);diffuseColor.a=im.a;');
+    s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 im=texture2D(map,vMapUv);diffuseColor.rgb*=vec3(1.06,.92,.98)*im.rgb/max(im.a,.25);diffuseColor.a=im.a;').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=1.85;');
   });
 }
 
@@ -120,7 +121,7 @@ export function capim(cen, qtd) {
       float wind=(fb(w*.09+uTime*.35)-.4)*1.1+.09*sin(uTime*2.7+aO.z*20.);vec2 push=(w-uPlayer.xz)/max(dp,.05)*smoothstep(1.2,.25,dp)*.7;
       transformed=vec3(w.x+dir.x*position.x*lg,L.r-.05+t*ht+dot(dir,vec2(hx,hz))*position.x*lg,w.y+dir.y*position.x*lg);transformed.xz+=(vec2(.8,.45)*wind+push)*ht*t*t;transformed.y-=ht*t*smoothstep(1.2,.2,dp)*.45;if(sc<.03)transformed.y=-60.;
       vec2 cq=vec2(mod(cel,2.),floor(cel*.5));vG=(cq+vec2(position.x*.49+.5,1.-t*.985))*.5;
-      float big=fb(w*.035);vC=mix(vec3(1.45,1.36,1.12),vec3(1.85,1.65,1.15),smoothstep(.3,.65,big+aO.z*.12-.06))*(.5+.65*t)*(.85+.3*aO.w)*mix(1.,.62,L.b)*uVerde.rgb;}`);
+      float big=fb(w*.035);vC=mix(vec3(1.2,1.34,.98),vec3(1.7,1.62,1.08),smoothstep(.3,.65,big+aO.z*.12-.06))*(.5+.65*t)*(.85+.3*aO.w)*mix(vec3(1.),vec3(.98,1.4,.92),L.b)*mix(vec3(.86,.93,.78),vec3(1.),t)*uVerde.rgb;}`);
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC;varying vec2 vG;').replace('#include <map_fragment>', `
       #ifdef USE_MAP
       diffuseColor=texture2D(map,vG);vec2 tx=vG*1024.;float md=.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx))));diffuseColor.a*=1.+max(0.,md)*.3;

@@ -21,7 +21,7 @@ export const RELEVO = { cantaria: [0.034, 0.62, 0.35], calcada: [0.042, 0.5, 0.3
 const LISO = [0, 0.9, 0];
 export function realcar(s, nome, U) {
   const [h, b, m] = RELEVO[nome] || LISO; s.uniforms.uRel = { value: new THREE.Vector3(h, b, m) }; s.uniforms.uDet = U.uDet; s.uniforms.uMolha = U.uMolha; let f = s.fragmentShader;
-  f = troca(f, '#include <common>', '#include <common>\nuniform vec3 uRel;uniform float uDet,uMolha;');
+  f = troca(f, '#include <common>', '#include <common>\nuniform vec3 uRel;uniform float uDet,uMolha;\nfloat hP(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float graoP(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hP(i),hP(i+vec2(1,0)),f.x),mix(hP(i+vec2(0,1)),hP(i+vec2(1,1)),f.x),f.y);}');
   f = troca(f, '#include <map_fragment>', `
 #ifdef USE_MAP
   vec2 uvP=vMapUv,uvx=dFdx(vMapUv),uvy=dFdy(vMapUv);float dvP=length(vViewPosition),perto=uDet*smoothstep(15.,7.,dvP),alt=.5;vec3 pvx=dFdx(vViewPosition),pvy=dFdy(vViewPosition);
@@ -40,7 +40,7 @@ export function realcar(s, nome, U) {
   if(uDet>.5&&uRel.z>0.){vec3 md=textureLod(map,uvP,9.).rgb;float lm=max(dot(md,vec3(.3,.6,.1)),.01);
     vec2 g=uvP*vec2(1.,.83)+.37;float larga=dot(textureLod(map,g*.21,3.).rgb,vec3(.3,.6,.1))/lm; // manchas largas: a parede deixa de parecer papel repetido
     sampledDiffuseColor.rgb=max(md*.1,md+(sampledDiffuseColor.rgb-md)*1.24)*mix(1.,clamp(larga,.55,1.45),uRel.z);
-    float fino=dot(textureGrad(map,uvP*4.3,uvx*4.3,uvy*4.3).rgb,vec3(.3,.6,.1))/lm;sampledDiffuseColor.rgb*=mix(1.,clamp(fino,.6,1.4),perto*.42); // grão de perto
+    float fino=uRel.x>.032?.62+.5*graoP(uvP*96.)+.3*graoP(uvP*31.):dot(textureGrad(map,uvP*4.3,uvx*4.3,uvy*4.3).rgb,vec3(.3,.6,.1))/lm;/* pedra e calçada: grão de verdade, sem tijolinhos dentro da pedra */sampledDiffuseColor.rgb*=mix(1.,clamp(fino,.6,1.4),perto*.42); // grão de perto
     sampledDiffuseColor.rgb*=mix(1.,mix(.62,1.1,smoothstep(.12,.6,alt)),perto);}
   diffuseColor*=sampledDiffuseColor;
 #else
@@ -58,7 +58,7 @@ export function realcar(s, nome, U) {
   roughnessFactor=mix(roughnessFactor,min(roughnessFactor,.34),uMolha*.8);diffuseColor.rgb*=1.-.3*uMolha;roughnessFactor=clamp(roughnessFactor,.06,1.);`);
   f = troca(f, '#include <normal_fragment_maps>', C.normal_fragment_maps.replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `
   #ifdef USE_MAP
-  vec3 mapN=textureGrad(normalMap,uvP,uvx,uvy).xyz*2.-1.;if(perto>.01){vec2 fN=textureGrad(normalMap,uvP*4.3,uvx*4.3,uvy*4.3).xy*2.-1.;mapN.xy=mapN.xy*(1.+.25*perto)+fN*.4*perto;}
+  vec3 mapN=textureGrad(normalMap,uvP,uvx,uvy).xyz*2.-1.;if(perto>.01){vec2 fN=uRel.x>.032?.5+.4*vec2(graoP(uvP*90.+vec2(.6,0.))-graoP(uvP*90.-vec2(.6,0.)),graoP(uvP*90.+vec2(0.,.6))-graoP(uvP*90.-vec2(0.,.6))):vec2(9.);if(fN.x<8.)fN=fN*2.-1.;else fN=textureGrad(normalMap,uvP*4.3,uvx*4.3,uvy*4.3).xy*2.-1.;mapN.xy=mapN.xy*(1.+.25*perto)+fN*.4*perto;}
   #else
   vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
   #endif`));

@@ -7,7 +7,6 @@ const TIPOS = { // nuvem 0-1, chuva, neve, cinza, névoa (multiplica), vento, ma
   limpo: { nuvem: 0, vento: 0.2 }, nublado: { nuvem: 0.5, vento: 0.4, nevoa: 1.1 }, neblina: { nuvem: 0.62, vento: 0.05, nevoa: 2.5 }, chuva: { nuvem: 0.78, chuva: 0.6, vento: 0.5, nevoa: 1.45, mar: 0.15 }, tempestade: { nuvem: 1, chuva: 1, vento: 1, nevoa: 1.8, mar: 0.5, raios: 1 }, neve: { nuvem: 0.62, neve: 0.55, vento: 0.25, nevoa: 1.35 }, nevasca: { nuvem: 0.92, neve: 1, vento: 1, nevoa: 2.7, mar: 0.25 }, cinza: { nuvem: 0.6, cinza: 0.7, vento: 0.2, nevoa: 1.4 },
 };
 const LUGAR = { hrafnvik: 'limpo limpo limpo limpo nublado nublado chuva chuva tempestade neblina', skogar: 'limpo limpo limpo nublado neblina neblina chuva chuva chuva tempestade', vetrheim: 'limpo limpo nublado neve neve neve neve nevasca nevasca neblina', galdrheim: 'limpo limpo limpo limpo nublado neblina neblina chuva chuva tempestade', eldmark: 'limpo limpo limpo nublado cinza cinza cinza cinza tempestade neblina', mar: 'limpo limpo limpo limpo nublado nublado neblina chuva tempestade tempestade' };
-export const NOME = { limpo: 'Céu limpo', nublado: 'Céu fechado', neblina: 'Neblina', chuva: 'Chuva', tempestade: 'Tempestade', neve: 'Neve', nevasca: 'Nevasca', cinza: 'Chuva de cinza' };
 const CHAVES = ['nuvem', 'chuva', 'neve', 'cinza', 'vento', 'mar', 'raios'], sorte = (a, b) => { const s = Math.sin(a * 91.7 + b * 47.3 + 3.1) * 43758.5453; return s - Math.floor(s); };
 const cinza = new THREE.Color(), COR = new THREE.Color();
 

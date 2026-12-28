@@ -6,8 +6,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { Uniao, LoteUnido, folga } from './fusao.js';
 export const QUADROS = ['parado', 'caminhada', 'corrida', 'ataque1', 'defesa', 'morte'];
 // gestos que, de longe, usam um parecido já gravado
-const LONGE = { sentado_fala: 'sentado', sentado_bebe: 'sentado', conversa2: 'conversa1', conta: 'conversa1', caminhada2: 'caminhada', caminhada3: 'caminhada', carrega: 'caminhada', cintura: 'ouve', aquece: 'ouve', balcao: 'ouve', mexe: 'ouve', palma: 'brinda' };
-LoteUnido.LONGE = LONGE; const UNICA = new Set(['morte', 'ataque1', ...VIDA_UMA_VEZ, 'interacao']);
+const LONGE = { sentado_fala: 'sentado', sentado_bebe: 'sentado', conversa2: 'conversa1', conta: 'conversa1', caminhada2: 'caminhada', caminhada3: 'caminhada', carrega: 'caminhada', cintura: 'ouve', aquece: 'ouve', balcao: 'ouve', mexe: 'ouve', palma: 'brinda', passeia: 'caminhada', ombro: 'caminhada', agacha: 'varre', olhalonge: 'ouve', coca: 'ouve', limpa: 'ouve', ajeita: 'ouve', bate: 'conversa1', ri: 'conversa1', cajado: 'caminhada', apoia: 'parado', mapa: 'ouve', enxuga: 'ouve' };
+LoteUnido.LONGE = LONGE; const ANDA = new Set(['caminhada', 'caminhada2', 'caminhada3', 'passeia', 'ombro', 'carrega', 'cajado', 'corrida']); const UNICA = new Set(['morte', 'ataque1', ...VIDA_UMA_VEZ, 'interacao']);
 const GLSL = `attribute vec4 aAnim;attribute vec4 aOsso;attribute vec4 aPeso;uniform highp sampler2D uOssos;uniform float uTempo;
 mat4 ossoEm(float o,float q){int x=int(o+.5)*3,y=int(q+.5);return transpose(mat4(texelFetch(uOssos,ivec2(x,y),0),texelFetch(uOssos,ivec2(x+1,y),0),texelFetch(uOssos,ivec2(x+2,y),0),vec4(0,0,0,1)));}
 mat4 peleEm(float q){return ossoEm(aOsso.x,q)*aPeso.x+ossoEm(aOsso.y,q)*aPeso.y+ossoEm(aOsso.z,q)*aPeso.z+ossoEm(aOsso.w,q)*aPeso.w;}
@@ -57,7 +57,7 @@ export class Populacao {
   async cidade(ids, qtd, cx, cz, raio) { const ok = ids.filter((i) => this.sis.corpoDe(i)); if (!ok.length) return 0; await Promise.all(ok.map((i) => this.lote(i, qtd + 8))); for (let k = 0, g = 0; k < qtd && g < qtd * 20; g++) { const a = Math.random() * 6.283, r = Math.sqrt(Math.random()) * raio, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r; if (!this.livre(x, z)) continue; this.novo(ok[k++ % ok.length], x, z, { modo: 'cidade', raio: Math.min(raio, 14) }); } return qtd; }
   async batalha(idsA, idsB, qtd, cx, cz) { for (const [t, ids] of [[0, idsA], [1, idsB]]) { const ok = ids.filter((i) => this.sis.corpoDe(i)); if (!ok.length) return 0; await Promise.all(ok.map((i) => this.lote(i, qtd * 2 + 8))); const col = Math.ceil(Math.sqrt(qtd * 2.4)); for (let k = 0; k < qtd; k++) this.novo(ok[k % ok.length], cx + (k % col - col / 2) * 1.5 + Math.random() * 0.5, cz + (t ? 1 : -1) * (12 + Math.floor(k / col) * 1.6), { modo: 'batalha', time: t, yaw: t ? Math.PI : 0, recarga: Math.random(), espera: 0 }); } return qtd * 2; }
   falta(n) { return !n.p && !this.prontos.has(n.id); } // o corpo desta pessoa ainda está sendo baixado
-  clip(n, c, vel = 1) { if (n.clip !== c) { n.clip = c; n.ini = this.t - (c === 'morte' || c === 'ataque1' ? 0 : Math.random()); n.troca = true; } n.vel = vel; }
+  clip(n, c, vel = 1) { if (n.clip !== c) { n.clip = c; n.ini = this.t - (c === 'morte' || c === 'ataque1' ? 0 : Math.random()); n.troca = true; } else if (vel !== n.vel && vel > 0 && n.vel > 0) n.ini = this.t - (this.t - n.ini) * n.vel / vel; n.vel = vel; } // mudar o ritmo não faz o pé saltar
   celula(x, z) { return (Math.floor(x / 4) + 5000) * 10000 + Math.floor(z / 4) + 5000; }
   decidir(n) {
     if (n.modo === 'cidade') { if (n.alvo || this.t < n.espera) return; const a = Math.random() * 6.283, r = Math.random() * n.raio, x = n.casa[0] + Math.cos(a) * r, z = n.casa[1] + Math.sin(a) * r; if (this.livre(x, z)) { n.alvo = [x, z]; n.prazo = this.t + 14; } return; }
@@ -80,7 +80,7 @@ export class Populacao {
     for (const n of this.npcs) if (n.p && !escolhidos.has(n) && (n.d > this.perto * 1.15 || !n.vis || escolhidos.size >= this.detalhados)) this.rebaixar(n);
     for (const n of vis) {
       if (escolhidos.has(n) && !n.p && !n.vindo) { n.vindo = true; this.promover(n); }
-      if (n.p) { this.nDet++; const r = n.p.raiz; r.position.set(n.x, n.y, n.z); r.rotation.y = n.yaw; if (n.troca || n.p.dito !== n.clip) { n.p.dito = n.clip; n.troca = false; n.p.tocar(n.clip, { vel: n.vel, fade: 0.28, repetir: !UNICA.has(n.clip) }); } }
+      if (n.p) { this.nDet++; const r = n.p.raiz; r.position.set(n.x, n.y, n.z); r.rotation.y = n.yaw; if (n.troca || n.p.dito !== n.clip) { n.p.dito = n.clip; n.troca = false; const p = n.p, c = n.clip; p.tocar(c, { vel: n.vel, fade: 0.28, repetir: !UNICA.has(c) }).then((a) => { if (a && ANDA.has(c) && n.p === p && n.clip === c) { const d = a.getClip().duration; a.time = (((this.t - n.ini) * n.vel) % d + d) % d; } }); } else if (n.p.atual && n.p.querer === n.clip && ANDA.has(n.clip)) n.p.atual.timeScale = n.vel; }
       else { const l = this.prontos.get(n.id); if (l) { l.por(n.x, n.y, n.z, n.yaw, n.esc, n.clip, n.ini, n.vel); this.nLote++; } }
     }
     for (const l of this.prontos.values()) l.enviar();

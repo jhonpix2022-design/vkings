@@ -1,5 +1,6 @@
 // Pós-processo de ambiente: sombra de contato (oclusão), feixes de sol, névoa baixa e reflexos na água e no chão molhado, tudo a partir da profundidade já desenhada.
 import * as THREE from 'three';
+import { MAPFN } from '../world.js'; import { BANHO } from './luzes.js';
 import { Pass, FullScreenQuad } from 'three/addons/postprocessing/Pass.js';
 const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const COM = `varying vec2 v;uniform highp sampler2D tD;uniform mat4 uInv,uProj;uniform vec2 uPx;uniform vec2 uNF;
@@ -32,12 +33,12 @@ export class Atmosfera extends Pass {
         vec4 cor=texture2D(tC,q);if(cor.a<.4||texture2D(tD,q).x>.99999)return;vec2 bo=smoothstep(vec2(0.),vec2(.09),q)*smoothstep(vec2(1.),vec2(.91),q);
         float a=fr*min(1.,k*1.15)*bo.x*bo.y*exp(-uFogD*uFogD*dist*dist*.55);gl_FragColor=vec4(min(cor.rgb,vec3(5.))*a,a);}` });
     this.m3.defines.PASSO = '1.42';
-    this.m2 = new THREE.ShaderMaterial({ uniforms: { ...u, tS: { value: null }, uEsp: { value: 1 }, tA: { value: null }, tC: { value: null }, uMundo: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uHor: U.uHor, uSunCol: U.uSunCol, uSun: U.uSun, uNoite: U.uNight, uMeio: { value: new THREE.Vector2() } }, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: `${COM}uniform sampler2D tA,tC,tS;uniform float uEsp;uniform mat4 uMundo;uniform vec3 uCam,uHor,uSunCol,uSun;uniform vec2 uMeio;uniform float uNoite;
+    this.m2 = new THREE.ShaderMaterial({ uniforms: { ...u, tS: { value: null }, uEsp: { value: 1 }, tA: { value: null }, tC: { value: null }, uMundo: { value: new THREE.Matrix4() }, uCam: { value: new THREE.Vector3() }, uHor: U.uHor, uSunCol: U.uSunCol, uSun: U.uSun, uNoite: U.uNight, uMeio: { value: new THREE.Vector2() }, uMap: U.uMap, uOrg: U.uOrg, uTime: U.uTime }, depthTest: false, depthWrite: false, vertexShader: VS, fragmentShader: `${COM}uniform sampler2D tA,tC,tS;uniform float uEsp;uniform mat4 uMundo;uniform vec3 uCam,uHor,uSunCol,uSun;uniform vec2 uMeio;uniform float uNoite,uTime;${MAPFN}
       void main(){vec4 c=texture2D(tC,v);float d=texture2D(tD,v).x;vec3 p=olho(v);float z=d<.99999?-p.z:600.;float ao=0.,f=0.,w=0.;
         for(int x=-2;x<2;x++)for(int y=-2;y<2;y++){vec3 a=texture2D(tA,v+(vec2(x,y)+.5)*uMeio).xyz;float k=exp(-abs(a.z-z)*6./max(1.,z*.35))+1e-4;ao+=a.x*k;w+=k;f+=a.y;}ao/=w;f/=16.;
         float l=dot(c.rgb,vec3(.3,.59,.11));c.rgb*=mix(vec3(1.),mix(vec3(ao),pow(vec3(ao),vec3(.75,.95,1.1)),.6),mix(1.,.45,smoothstep(.5,1.6,l)));
         if(uEsp>.5&&c.a<.97){vec4 s=(texture2D(tS,v+uMeio*vec2(.7,.3))+texture2D(tS,v+uMeio*vec2(-.7,-.3))+texture2D(tS,v+uMeio*vec2(-.3,1.1))+texture2D(tS,v+uMeio*vec2(.3,-1.1)))*.25;c.rgb=c.rgb*(1.-s.a)+s.rgb;}
-        if(d<.99999){vec3 m=(uMundo*vec4(p,1.)).xyz;float dist=length(p),mist=(1.-exp(-max(0.,dist-14.)*.0075))*exp(-max(0.,m.y-1.5)*.11)*.34;float s=pow(max(0.,dot(normalize(m-uCam),uSun)),5.);c.rgb=mix(c.rgb,uHor*(.75+.15*uNoite)+uSunCol*s*.16,mist);}
+        if(d<.99999){vec3 m=(uMundo*vec4(p,1.)).xyz;${BANHO}float dist=length(p),mist=(1.-exp(-max(0.,dist-14.)*.0075))*exp(-max(0.,m.y-1.5)*.11)*.34;float s=pow(max(0.,dot(normalize(m-uCam),uSun)),5.);c.rgb=mix(c.rgb,uHor*(.75+.15*uNoite)+uSunCol*s*.16,mist);}
         c.rgb+=uSunCol*vec3(1.,.86,.66)*f*mix(.34,.12,uNoite);gl_FragColor=vec4(c.rgb,1.);}` });
   }
   qualidade(alta) { this.m1.defines.NA = alta ? 14 : 8; this.m1.defines.NF = alta ? 28 : 18; this.m1.needsUpdate = true; const n = alta ? 26 : 18, p = alta ? '1.27' : '1.42'; if (this.m3.defines.NS !== n) { this.m3.defines.NS = n; this.m3.defines.PASSO = p; this.m3.needsUpdate = true; } }
