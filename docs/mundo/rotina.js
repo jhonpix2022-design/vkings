@@ -137,7 +137,7 @@ export class Rotina {
     for (const n of v.npcs) {
       if (!n.cam || n.fase !== 'indo' || n.oculto || n.dentro) { n.anc = null; continue; }
       const a = n.anc; if (!a || Math.hypot(a.x - n.x, a.z - n.z) > 1) { n.anc = { x: n.x, z: n.z, t: 0, k: 0 }; continue; } if (n.g || n.enc || n.pareia?.v < 0.4 || n.freio === 0 || n.falaAte > v.t || v.papo?.n === n) continue; /* parada com motivo não conta */ if ((a.t += 0.4) < 4) continue; a.t = 0; a.k++;
-      if (a.k === 1 && n.cam.length > 1) n.cam.shift(); else if (a.k < 4) n.livra = v.t + 2.5; else { n.anc = null; v.soltar(n); n.plano = null; n.cam = null; n.fase = 'livre'; n.ate = v.t + 0.5; }
+      if (n.cam.length === 1 && Math.hypot(n.cam[0][0] - n.x, n.cam[0][1] - n.z) < 0.85) n.cam = null; /* há alguém no ponto exato: já chegou */ else if (a.k === 1 && n.cam.length > 1) n.cam.shift(); else if (a.k < 4) n.livra = v.t + 2.5; else { n.anc = null; v.soltar(n); n.plano = null; n.cam = null; n.fase = 'livre'; n.ate = v.t + 0.5; }
     }
   }
   atualizar(dt) {
