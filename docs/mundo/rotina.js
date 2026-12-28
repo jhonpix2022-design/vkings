@@ -133,9 +133,16 @@ export class Rotina {
   manias(v) { // pequenas pausas e olhares: ninguém anda feito boneco de corda
     for (const n of v.npcs) { if (n.oculto || n.dentro || n.g || n.eco || n.enc || n.d > 50 || n.falaAte > v.t || v.papo?.n === n || v.t < (n.maniaT || 0)) continue; n.maniaT = v.t + rr(4, 13); const p = n.posto; if (n.fase === 'indo' && n.cam && !n.corre) { const o = v.npcs.find((q) => q !== n && !q.oculto && dist(q, n) < 6 && Math.abs(ang(rumo(n, q) - n.yaw)) < 1.3); if (o && R() < 0.6) { n.espia = o; n.espiaAte = v.t + rr(1, 2.2); } else if (!n.levando && !n.guarda && R() < 0.22) this.mania(v, n, ['olhalonge', 'coca', 'limpa', 'ajeita', 'enxuga']); } else if (n.fase === 'posto' && p && !p.senta && !p.prop && !p.arma && !n.guarda && !n.rei && p.tipo !== 'festa' && !p.saga && R() < 0.3) this.mania(v, n, ['coca', 'espreguica', 'ajeita', 'limpa', 'olhalonge', ...(p.roda?.l.length > 1 ? ['ri', 'ri'] : [])]); }
   }
+  destravar(v) { // mede o avanço de verdade: quem empurra uma quina sem sair do lugar pula o ponto, depois passa por ela, depois desiste e vai fazer outra coisa
+    for (const n of v.npcs) {
+      if (!n.cam || n.fase !== 'indo' || n.oculto || n.dentro) { n.anc = null; continue; }
+      const a = n.anc; if (!a || Math.hypot(a.x - n.x, a.z - n.z) > 1) { n.anc = { x: n.x, z: n.z, t: 0, k: 0 }; continue; } if (n.g || n.enc || n.pareia?.v < 0.4 || n.freio === 0 || n.falaAte > v.t || v.papo?.n === n) continue; /* parada com motivo não conta */ if ((a.t += 0.4) < 4) continue; a.t = 0; a.k++;
+      if (a.k === 1 && n.cam.length > 1) n.cam.shift(); else if (a.k < 4) n.livra = v.t + 2.5; else { n.anc = null; v.soltar(n); n.plano = null; n.cam = null; n.fase = 'livre'; n.ate = v.t + 0.5; }
+    }
+  }
   atualizar(dt) {
     { const v = this.G.vila, K = this.G.cerco; if (v?.r && K && !K.ativo && K.fogos.length && v.t > (this.baldeT || 0)) { this.baldeT = v.t + 12; if (K.fogos.some((F) => F.v === v) && !v.npcs.some((n) => n.plano?.nome === 'fogo')) this.baldes(v); } } // quem ia apagar foi interrompido: outros pegam os baldes
-    const { G, M } = this, v = G.vila; if (!v?.r || !v.npcs.length || G.casas.ativo || G.valhalla?.ativo) return; if (v.pronta || v.r.id === 'hrafnvik') if (!v.mato?.ok && dist(G.pl.pos, v.centro) < 260) this.medir(v); if (G.mode !== 'play' || (this.t += dt) < 0.4) return; this.t = 0; if (M.noMar()) return; G.trilhas.atualizar(v); this.encontros(v); this.manias(v);
+    const { G, M } = this, v = G.vila; if (!v?.r || !v.npcs.length || G.casas.ativo || G.valhalla?.ativo) return; if (v.pronta || v.r.id === 'hrafnvik') if (!v.mato?.ok && dist(G.pl.pos, v.centro) < 260) this.medir(v); if (G.mode !== 'play' || (this.t += dt) < 0.4) return; this.t = 0; if (M.noMar()) return; G.trilhas.atualizar(v); this.destravar(v); this.encontros(v); this.manias(v);
     if ((G.hora || 0) > 2.2 || G.clima?.molhado) for (const n of v.npcs) if (n.onde === 'mato' && n.fase === 'posto' && n.ate > v.t + 9) { n.ate = v.t + rr(1, 8); n.plano = null; } // escureceu ou choveu: volta para dentro
   }
 }
