@@ -1,7 +1,7 @@
 // Um chefe em cada reino: covil, ataques de área com aviso no chão, recompensa e o que o povo fala depois.
 import * as THREE from 'three';
 import { heightAt, blocked, addCircle, brilho, tune } from '../world.js';
-import { pedraRunica } from '../cenario/obras.js';
+import { pedraRunica } from '../cenario/obras.js'; import { folga } from '../chars/fusao.js';
 import { rocha, pintar } from '../cenario/formas.js';
 import { Draugr } from '../actors.js';
 import { ITENS } from './arsenal.js';
@@ -16,8 +16,8 @@ export class Chefes {
   constructor(G, M) { Object.assign(this, { G, M, lugares: {}, zonas: [], vivo: null, t: 0 }); G.chefes = this; }
   get b() { return this.M.bolsa.chefes ||= {}; }
   lugar(r) { const q = r.I.covil; return this.lugares[r.id] ||= q && { x: r.I.x + q.x, z: r.I.z + q.z }; } // clareira aberta no plantio da mata (ilhas.js)
-  enfeitar(r, p) { // círculo de pedras de runa
-    if (r.covilO) return; const C = CHEFES[r.id], g = r.covilO = new THREE.Group(), luz = brilho(); luz.color.setRGB(...C.cor).multiplyScalar(0.8); for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + 0.4, x = p.x + Math.cos(a) * 13.5, z = p.z + Math.sin(a) * 13.5, h = heightAt(x, z); if (h < 0.8 || blocked(x, h + 1, z)) continue; const o = pedraRunica(this.G.cen, 2.3 + (k * 7 % 5) * 0.34, luz); o.position.set(x, h - 0.1, z); o.rotation.y = Math.atan2(p.x - x, p.z - z); g.add(o); addCircle(x, z, 0.75); } this.G.scene.add(g);
+  async enfeitar(r, p) { // círculo de pedras de runa, uma pedra por vez para não segurar o quadro
+    if (r.covilO) return; const C = CHEFES[r.id], g = r.covilO = new THREE.Group(), luz = brilho(); luz.color.setRGB(...C.cor).multiplyScalar(0.8); this.G.scene.add(g); for (let k = 0; k < 7; k++) { await folga(); const a = k / 7 * 6.283 + 0.4, x = p.x + Math.cos(a) * 13.5, z = p.z + Math.sin(a) * 13.5, h = heightAt(x, z); if (h < 0.8 || blocked(x, h + 1, z)) continue; const o = pedraRunica(this.G.cen, 2.3 + (k * 7 % 5) * 0.34, luz); o.position.set(x, h - 0.1, z); o.rotation.y = Math.atan2(p.x - x, p.z - z); g.add(o); addCircle(x, z, 0.75); }
   }
   gid(C) { return 'h' + (0xc0000000 + C.n * 0x1000000 + Math.floor(Date.now() / VOLTA) % 0xffffff).toString(16).padStart(8, '0'); }
   morto(r) { return Date.now() < (this.b[r.id]?.ate || 0); }

@@ -15,7 +15,7 @@ export class Afazeres {
   pronto(a = this.a) { return a.k === 'pesca' ? this.M.nPeixes >= 3 : a.k === 'visita' ? !!a.disse : a.pts.length && a.pts.every((p) => p.ok); }
   longe(q) { return Math.round(dist(q, this.G.pl.pos)); }
   onde() { const a = this.aqui; if (!a) return null; if (this.pronto()) return this.alvo; if (a.k === 'visita') return this.alvo; return a.pts?.filter((p) => !p.ok).sort((p, q) => this.longe(p) - this.longe(q))[0] || null; }
-  destino() { return this.onde(); }
+  destino() { return this.onde() || (this.aqui?.k === 'pesca' ? this.H.achar('neg:peixaria', true) : null); } // sem peixe, a bússola mostra a peixaria
   meta() { const a = this.aqui, D = this.D; if (!a || !D) return null; const q = this.onde(), m = q ? `, a ${this.longe(q)} m` : ''; if (this.pronto()) return [D.t, `Volte a falar com ${a.nome}${m}`]; if (a.k === 'pesca') return [D.t, `${D.d}: ${this.M.nPeixes} de 3`]; if (a.k === 'visita') return [D.t, this.tx(D.d) + m]; return [D.t, `${D.d}: ${a.pts.filter((p) => p.ok).length} de ${a.pts.length}${m}`]; }
   noMapa(ponto) { const q = this.onde(); if (q) ponto(q.x, q.z, '#3f7d4e', this.D.t, 6); }
 
@@ -31,18 +31,18 @@ export class Afazeres {
   opcoes(n, v) {
     const a = this.aqui, L = [], { M } = this; if (!v.r || n.passa || n.sua) return L;
     if (a) { const D = this.D; if (chave(n) === a.de) { if (this.pronto()) L.push({ t: 'Falar do serviço', f: () => this.entregar(n, v) }); L.push({ t: DESISTE[0], f: () => { n.escolhas = null; this.fim(); this.G.lacos.dialogo(v, n, DESISTE[1], DESISTE[2], { fim: () => { v.marcar(n, -4); v.fecharPapo(); } }); } }); } else if (D.outro && this.pronto() && this.H.achar(D.outro.quem, true) === n) L.push({ t: D.outro.t, f: () => { n.escolhas = null; this.outro(n, v); } }); return L; }
-    const k = PLANO[n.plano?.nome]; if (!M.bolsa.afazer && k && n.perguntou === n.plano && this.G.save.time > (M.bolsa.afazerT || 0) && !n.plano.ajuda && !(M.bolsa.voltas || []).some((x) => x.de === chave(n))) L.push({ t: 'Oferecer ajuda', f: () => this.pegar(n, v, k) }); return L;
+    const k = PLANO[n.plano?.nome]; if (!M.bolsa.afazer && k && n.perguntou === n.plano && this.G.save.time > (M.bolsa.afazerT || 0) && !(n.plano.ajuda > this.G.save.time) && !(M.bolsa.voltas || []).some((x) => x.de === chave(n))) L.push({ t: 'Oferecer ajuda', f: () => this.pegar(n, v, k) }); return L;
   }
   pegar(n, v, k) {
-    const D = SERVICOS[k], a = this.montar(n, v, k), { G, M } = this; n.escolhas = null; n.plano.ajuda = 1; if (!a) return G.lacos.dialogo(v, n, D.eu, 'Hoje não. Tem coisa rondando lá fora. Amanhã, com sol.', { fim: () => v.marcar(n, 2) });
-    G.lacos.dialogo(v, n, D.eu, this.tx(D.pede[0], a), { fim: () => { if (v.papo?.n !== n) return; const d = v.dizer(n, this.tx(D.pede[1], a), { prio: 5, gesto: 1, humor: 0.3 }); v.papo.ocupado = v.t + d; v.depois(d * 0.85, () => { if (this.M.bolsa.afazer) return; M.bolsa.afazer = a; G.audio.horn(); G.hud.toast(D.t, this.tx(D.d, a), 5); v.papo?.n === n && v.fecharPapo(); M.keep(); }); } });
+    const D = SERVICOS[k], a = this.montar(n, v, k), { G, M } = this; n.escolhas = null; const pl = n.plano; pl.ajuda = a ? G.save.time + 25 : Infinity; /* se a conversa for cortada, dá para oferecer de novo */ if (!a) return G.lacos.dialogo(v, n, D.eu, 'Hoje não. Tem coisa rondando lá fora. Amanhã, com sol.', { fim: () => v.marcar(n, 2) });
+    G.lacos.dialogo(v, n, D.eu, this.tx(D.pede[0], a), { fim: () => { if (v.papo?.n !== n) return; const d = v.dizer(n, this.tx(D.pede[1], a), { prio: 5, gesto: 1, humor: 0.3 }); v.papo.ocupado = v.t + d; v.depois(d * 0.85, () => { if (this.M.bolsa.afazer) return; M.bolsa.afazer = a; pl.ajuda = Infinity; G.audio.horn(); G.hud.toast(D.t, this.tx(D.d, a), 5); v.papo?.n === n && v.fecharPapo(); M.keep(); }); } });
   }
   fim() { this.M.bolsa.afazer = null; this.M.bolsa.afazerT = this.G.save.time + 45; this.alvo = null; this.limpar(); this.M.keep(); }
 
   // ---------- fazer ----------
   asks() {
-    const a = this.aqui, { G } = this, v = G.vila, p = G.pl.pos; if (!a || !v || v.papo || v.crime.n || v.alarme > v.t) return null; if (!this.pronto() && a.pts.length) { const q = this.onde(); return q && dist(q, p) < 2.4 ? { t: this.D.usa, f: () => this.fazer(q) } : null; }
-    const n = this.alvo; return n && !n.oculto && (this.pronto() || a.k === 'visita') && dist(n, p) < 2.7 ? { t: `Falar com ${n.nome}`, f: () => (this.pronto() ? this.entregar(n, v) : this.visitar(n, v)) } : null;
+    const a = this.aqui, { G } = this, v = G.vila, p = G.pl.pos; if (!a || !v || v.papo) return null; if (!this.pronto() && a.pts.length) { const q = this.onde(), d = q ? dist(q, p) : 9; return d < 2.5 ? { t: this.D.usa, d, f: () => this.fazer(q) } : null; } if (v.crime.n || v.alarme > v.t) return null; // estaca, cesto e tronco não dependem de ninguém: guarda e alarme não travam
+    const n = this.alvo; return n && !n.oculto && (this.pronto() || a.k === 'visita') && dist(n, p) < 2.7 ? { t: `Falar com ${n.nome}`, d: dist(n, p), f: () => (this.pronto() ? this.entregar(n, v) : this.visitar(n, v)) } : null;
   }
   fazer(q) { const a = this.a, D = this.D, { G } = this, i = a.pts.filter((p) => p.ok).length; q.ok = 1; const o = this.obj[a.pts.indexOf(q)]; if (o) o.visible = false; if (D.som) { G.audio.madeira(0.5); G.shake?.(0.12); } else G.audio.noise(900, 300, 0.12, 0.25, 'lowpass'); G.fx.dust(q.x, heightAt(q.x, q.z), q.z, 6); const fim = this.pronto(); G.hud.nota(D.achou[Math.min(i, D.achou.length - 1)], true); if (fim) setTimeout(() => this.a === a && G.hud.toast(D.t, this.tx(D.pronto), 6), 2600); this.M.keep(); }
   visitar(b, v) { const a = this.a, A = this.D.alvo; this.H.contar(v, b, [this.tx(A.fala)], A.op.map((o) => ({ t: o.t, f: () => this.fechar(b, v, o, () => { a.disse = o.bom ? 'bom' : 'mau'; this.alvo = null; this.G.hud.toast(this.D.t, this.tx(this.D.pronto), 4); }) }))); }

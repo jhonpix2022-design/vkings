@@ -13,7 +13,7 @@ export class Cidade extends Vila {
       if (N.ajud) posto('ajudante', N.ajud.x, N.ajud.z, N.ajud.yaw, ['martela'], { prop: 'martelo', som: 'lenha' }); const mesas = new Map();
       for (const b of N.bancos) { const k = b.mesa.x.toFixed(1); let q = mesas.get(k); if (!q) { q = { x: b.mesa.x, z: b.mesa.z, l: [], prox: 0, i: 0, taberna: 1 }; mesas.set(k, q); this.rodas.push(q); } posto('taberna', b.x, b.z, b.yaw, ['sentado_bebe', 'sentado', 'sentado_fala'], { senta: true, prop: 'caneca', roda: q }); }
     }
-    for (const b of U.bonecos || []) posto('treino', b.x + Math.sin(b.yaw) * 1.25, b.z + Math.cos(b.yaw) * 1.25, b.yaw + Math.PI, ['ataque1'], {}); if (U.poco) { const a = para(U.poco, centro); posto('carga', U.poco.x + Math.sin(a) * 1.6, U.poco.z + Math.cos(a) * 1.6, a + Math.PI, ['colhe']); }
+    for (const b of U.bonecos || []) posto('treino', b.x + Math.sin(b.yaw) * 1.25, b.z + Math.cos(b.yaw) * 1.25, b.yaw + Math.PI, ['ataque1'], {}); if (U.poco) { const a = para(U.poco, centro), b = (U.poco.r || 1.05) + 0.55; posto('carga', U.poco.x + Math.sin(a) * b, U.poco.z + Math.cos(a) * b, a + Math.PI, ['colhe']); }
     const A = U.audiencia, aud = this.aud = { x: A.x, z: A.z, l: [], prox: 0, i: 0, corte: 1, papos: (l) => (l.some((n) => n.rei) && l.length > 1 ? sort(C.AUDIENCIA) : null), ordem: (l) => [l.find((n) => !n.rei), l.find((n) => n.rei)], fim: (l) => this.fimAudiencia(l) }; this.rodas.push(aud);
     posto('trono', U.trono.x, U.trono.z, U.trono.yaw, ['sentado', 'sentado', 'sentado_fala'], { senta: true, sobeY: 0.4, roda: aud }); posto('audiencia', A.pede.x, A.pede.z, U.trono.yaw + Math.PI, ['ouve', 'parado'], { roda: aud }); for (const f of A.fila) posto('fila', f.x, f.z, para(f, U.trono), ['ouve', 'cintura', 'parado']); for (const g of U.guardas) posto('guarda', g.x, g.z, g.yaw, ['parado', 'parado', 'ouve'], { guarda: true, corte: true });
     { const p = U.passeio, Q = { x: p.x, z: p.z, l: [], prox: 0, i: 0, corte: 2, papos: (l) => (l.some((n) => n.rei) ? sort(C.CONSELHO) : null), ordem: (l) => [l.find((n) => n.rei), l.find((n) => !n.rei)] }; this.rodas.push(Q); posto('conselho', p.x, p.z, U.trono.yaw - 0.8, ['ouve', 'cintura', 'parado'], { roda: Q }); }
@@ -31,7 +31,7 @@ export class Cidade extends Vila {
 
   // ---------- rei, guarda e povo ----------
   escolher(n, ja) {
-    if (n.sua) return this.G.povoado.escolher(this, n, ja); if (n.portao) return this.tomarPosto(n, n.portao, rr(60, 120), ja); if (n.campo) return this.G.campo.escolher(this, n, ja); if (!ja && !n.guarda && !n.cacador && !n.eco && this.r && this.G.rotina && this.G.cerco?.em(this)) { n.fase = 'livre'; n.ate = this.t + 1; return this.fugir(n, this.G.cerco.ativo.p); } if (this.fes && !n.cacador && n.plano?.nome !== 'fogo' && n.fase !== 'lei' && !(n.guarda && !n.escolta) && this.lugarFesta(n)) return;
+    if (n.sua) return this.G.povoado.escolher(this, n, ja); if (n.portao) return this.tomarPosto(n, n.portao, rr(60, 120), ja); if (n.campo) return this.G.campo.escolher(this, n, ja); if (!ja && !n.guarda && !n.cacador && !n.eco && this.r && this.G.rotina && this.G.cerco?.em(this)) { n.fase = 'livre'; n.ate = this.t + 1; return this.fugir(n, this.G.cerco.ativo.p); } if (this.fes && !n.cacador && n.plano?.nome !== 'fogo' && n.fase !== 'lei' && !(n.guarda && !n.escolta) && !n.cavaloC && this.lugarFesta(n)) return; /* quem puxa cavalo assiste do canto, não entra na dança com o bicho */
     if (this.G.lida?.escolher(this, n, ja)) return; n.plano = null; if (n.rua && this.G.rua?.escolher(this, n, ja)) return; if (n.rei) return this.agenda(n, ja); if (n.conselheiro) return this.intriga(n, ja);
     if (n.trab && !n.guarda && n.trab !== 'livre' && String(n.trab).startsWith('n_') && (ja || n.turno % 4 !== 3)) { n.turno = (n.turno || 0) + 1; const p = this.postos.find((q) => q.tipo === n.trab && (!q.dono || q.dono === n)); if (p) return this.tomarPosto(n, p, rr(80, 150), ja); }
     if (n.livre && R() < 0.72) { const l = this.postos.filter((q) => ['taberna', 'treino', 'ajudante'].includes(q.tipo) && !q.dono); if (l.length) { const t = l.filter((q) => q.tipo === 'taberna'); return this.tomarPosto(n, sort(t.length && R() < 0.75 ? t : l), rr(35, 80), ja); } }
@@ -74,6 +74,6 @@ export class Cidade extends Vila {
     super.decidir(n);
   }
   abrirPapo(n, etapa = 1) { this.fecharPapo(); this.papo = { n, etapa, ini: this.t, ocupado: this.t, serv: n.serv, usou: true, gente: [n] }; n.pausa = this.t + 20; }
-  atualizar(dt, camera) { if (dt) { this.corte(dt); this.festa(); } super.atualizar(dt, camera); }
+  atualizar(dt, camera) { if (dt) { const a = this.abordando; if (a && (a.fase !== 'aborda' || this.t > a.abAte + 2)) { if (a.fase === 'aborda' && !a.dentro) { a.fase = 'livre'; a.ate = 0; } this.abordando = null; } /* fugiu ou entrou em casa no caminho: outro pode vir */ this.corte(dt); this.festa(); } super.atualizar(dt, camera); }
   contarSaga() { if (this.fes) { this.saga = null; return; } super.contarSaga(); }
 }

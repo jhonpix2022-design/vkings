@@ -2,10 +2,11 @@
 export const LADROES = ['viloes-07', 'viloes-28', 'viloes-29', 'viloes-04', 'viloes-24', 'viloes-22', 'guerreiras-18', 'arqueiros-14', 'arqueiros-25'], VANDALOS = ['viloes-06', 'viloes-18', 'viloes-11', 'viloes-26', 'viloes-02', 'guerreiros-19', 'guerreiros-25', 'guerreiras-23'], MATADORES = ['viloes-17', 'viloes-14', 'viloes-21', 'viloes-09', 'viloes-01', 'viloes-25', 'guerreiras-03', 'guerreiras-30'], FORAS = [...LADROES, ...VANDALOS, ...MATADORES];
 // hp, dmg, sp: vida, força e corrida; esq: chance de escapar de um golpe leve; firme: chance de não perder o passo ao apanhar
 export const TIPO = {
-  ladrao: { nome: 'Ladrão', hp: 105, dmg: 13, sp: 4.9, tell: 0.6, esq: 0.24, firme: 0.15 },
-  vandalo: { nome: 'Vândalo', hp: 145, dmg: 18, sp: 4, tell: 0.74, esq: 0, firme: 0.55 },
-  matador: { nome: 'Matador de aluguel', hp: 195, dmg: 25, sp: 4.5, tell: 0.56, esq: 0.28, firme: 0.4, costas: 1.35 },
+  ladrao: { nome: 'Ladrão', hp: 105, dmg: 12, sp: 4.9, tell: 0.6, esq: 0.24, firme: 0.15 },
+  vandalo: { nome: 'Vândalo', hp: 145, dmg: 17, sp: 4, tell: 0.74, esq: 0, firme: 0.55 },
+  matador: { nome: 'Matador de aluguel', hp: 205, dmg: 32, sp: 4.5, tell: 0.56, esq: 0.28, firme: 0.4, costas: 1.35 },
 };
+export const CRESCE = { hp: [1, 1.1, 1.17, 1.28], dmg: [1, 1.17, 1.33, 1.5] }; // vida e força de bandidos e piratas com 0, 1, 2 e 3 fogueiras acesas
 const MISTO = [...LADROES, ...VANDALOS]; const DE = new Map([...LADROES.map((i) => [i, 'ladrao']), ...VANDALOS.map((i) => [i, 'vandalo']), ...MATADORES.map((i) => [i, 'matador'])]);
 export const tipoDe = (id, kind) => DE.get(id) || (kind === 'warrior' ? 'matador' : 'ladrao');
 const conta = (s) => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return (h ^ (h >>> 13)) >>> 0; };

@@ -32,7 +32,7 @@ const LUTA = ['chase', 'attack', 'stun', 'rise'];
 export function vez(e, pl, G) { // dois a quatro avançam, conforme o tamanho do grupo; os outros rodeiam, e quem esperou mais entra quando um deles bate
   if (e.vezAte > G.time) return true; if (e.vezT > G.time) return false; e.vezT = G.time + 0.12 + R() * 0.1; let n = 0, na = 0; const meu = e.esperou ?? 0;
   for (const q of G.enemies) if (q !== e && q.alive && !q.K.chefe && !q.arqueiro && (q.alvo || G.pl) === pl && LUTA.includes(q.state) && dist(q.pos, pl.pos) < 13) { n++; if (q.vezAte > G.time && q.state !== 'stun') na++; }
-  if (n < 2) { e.vezAte = G.time + 0.4; return true; } if (na >= (n > 4 ? 4 : n > 3 ? 3 : 2)) return false; for (const q of G.enemies) if (q !== e && q.alive && q.state === 'chase' && !(q.vezAte > G.time) && !q.K.chefe && !q.arqueiro && (q.alvo || G.pl) === pl && (q.esperou ?? 0) < meu - 0.01 && dist(q.pos, pl.pos) < 7) return false;
+  if (n < 2) { e.vezAte = G.time + 0.4; return true; } if (na >= (n > 5 ? 4 : n > 3 ? 3 : 2)) return false; for (const q of G.enemies) if (q !== e && q.alive && q.state === 'chase' && !(q.vezAte > G.time) && !q.K.chefe && !q.arqueiro && (q.alvo || G.pl) === pl && (q.esperou ?? 0) < meu - 0.01 && dist(q.pos, pl.pos) < 7) return false;
   e.vezAte = G.time + 4.5 + R(); e.cd = Math.min(e.cd, 0.2); return true;
 }
 export function bateu(e, G) { e.vezAte = 0; e.esperou = G.time; }

@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as clonar } from 'three/addons/utils/SkeletonUtils.js';
 import { Rig, fecharMao, UMA_VEZ, ESTILOS } from './animacao.js';
 import { POR_ID } from './catalogo.js';
-import { VOLUME } from './fusao.js'; import { Vida, esculpir } from './vida.js'; import { Chao } from './chao.js';
+import { VOLUME, folga } from './fusao.js'; import { Vida, esculpir } from './vida.js'; import { Chao } from './chao.js';
 export const ESCUDO = 0.72; // tamanho dos escudos em relação ao modelo original (92 cm): 66 cm de lado a lado
 const MENOR = new THREE.Matrix4().makeScale(ESCUDO, ESCUDO, 0.95);
 
@@ -31,7 +31,7 @@ export class Personagem {
   constructor(sis, ficha, modelo) {
     this.sis = sis; this.ficha = ficha; this.raiz = new THREE.Group(); this.raiz.name = ficha.id; this.raiz.userData.personagem = this; this.pecas = new Map(); this.malhas = []; this.nivel = -1; this.acoes = new Map(); this.esqs = new Map(); this.resto = 0; this.salto = 0; this.estilo = ficha.estilo || 'desarmado'; this.visivel = true;
     const n0 = modelo.g.findIndex(Boolean), corpo = clonar(modelo.g[n0].scene); corpo.updateMatrixWorld(true);
-    const cx = new THREE.Box3(), b = new THREE.Box3(); corpo.traverse((o) => { if (o.isMesh) { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); b.copy(o.boundingBox); } else { o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox); } cx.union(b.applyMatrix4(o.matrixWorld)); } });
+    const cx = modelo.caixa?.[n0]?.clone() || new THREE.Box3(), b = new THREE.Box3(); if (cx.isEmpty()) corpo.traverse((o) => { if (o.isMesh) { if (o.isSkinnedMesh) { o.skeleton.update(); o.computeBoundingBox(); b.copy(o.boundingBox); } else { o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox); } cx.union(b.applyMatrix4(o.matrixWorld)); } }); (modelo.caixa ||= [])[n0] ||= cx.clone(); // a medida é do arquivo: uma vez só, e não a cada pessoa
     const fora = []; corpo.traverse((o) => { if (o.isMesh) fora.push(o); }); for (const o of fora) { while (o.children.length) o.parent.attach(o.children[0]); o.removeFromParent(); }
     this.rig = new Rig(corpo); this.ossos = new Map(this.rig.nos.map((o) => [o.name, o])); const alt = cx.max.y - cx.min.y, e = (ficha.altura || 1.8) / (alt || 1); this.escala = e; this.altura = ficha.altura || 1.8;
     this.dentro = new THREE.Group(); this.dentro.rotation.y = this.rig.giro; this.dentro.scale.setScalar(e); this.dentro.position.y = -cx.min.y * e; this.dentro.add(corpo); this.corpo = corpo; this.raiz.add(this.dentro); this.mx = new THREE.AnimationMixer(corpo);
@@ -107,7 +107,7 @@ export class Personagem {
   }
   async equipar(slot, nome) { // nome null desequipa. O nível atual entra primeiro, os outros vêm sob demanda
     const v = (this.versao ||= {}); const t = v[slot] = (v[slot] || 0) + 1; const mod = nome ? this.sis.modelo('peca', slot, nome, this.ficha.pecas?.corpo) : null; if (nome && !mod) return false;
-    if (mod) { try { await mod.pedir(Math.max(0, this.nivel), 4); } catch { return false; } } if (v[slot] !== t || this.morto) return false;
+    if (mod) { try { await mod.pedir(Math.max(0, this.nivel), 4); await folga(); } catch { return false; } } if (v[slot] !== t || this.morto) return false;
     this.tirar(slot); if (mod) { this.pecas.set(slot, { modelo: mod, nome }); mod.entrar(this); mod.g.forEach((g, n) => g && this.anexar(mod, n)); } if (this.sup) for (const x in this.sup) this.assentar(x); if (slot.startsWith('mao')) this.punho();
     this.mostrar(); return true;
   }
@@ -140,7 +140,7 @@ export class Sistema {
   fichaDe(id) { return POR_ID.get(id) || { id, nome: id, estilo: 'espada', altura: 1.8, pecas: {}, cores: {}, teste: true }; }
   corpoDe(id) { return this.registro('', id) ? this.modelo('', id) : this.situacao(id) === 'modular' ? this.modelo('peca', 'corpo', POR_ID.get(id).pecas.corpo) : null; }
   async criar(id, { nivel = 3 } = {}) { // mostra primeiro o nível leve e melhora sozinho quando chega perto
-    const mod = this.corpoDe(id); if (!mod) return null; await mod.pedir(nivel, 5); const p = new Personagem(this, this.fichaDe(id), mod); if (this.situacao(id) === 'modular') await Promise.all(Object.entries(p.ficha.pecas).filter(([s]) => s !== 'corpo').map(([s, n]) => p.equipar(s, n))); return p;
+    const mod = this.corpoDe(id); if (!mod) return null; await mod.pedir(nivel, 5); await folga(); const p = new Personagem(this, this.fichaDe(id), mod); if (this.situacao(id) === 'modular') await Promise.all(Object.entries(p.ficha.pecas).filter(([s]) => s !== 'corpo').map(([s, n]) => p.equipar(s, n))); return p;
   }
   antecipar(ids, nivel = 2) { // baixa tudo em paralelo enquanto as pessoas são montadas uma a uma
     for (const id of ids) { const mod = this.corpoDe(id); if (!mod) continue; const l = [mod], f = POR_ID.get(id); if (this.situacao(id) === 'modular') for (const [s, n] of Object.entries(f.pecas)) if (s !== 'corpo') l.push(this.modelo('peca', s, n, f.pecas.corpo)); for (const m of l) m?.pedir(nivel, 1).catch(() => 0); }

@@ -4,8 +4,8 @@ const ler = (n) => document.querySelector(`meta[name="vkings:${n}"]`)?.content.t
 export const possivel = web; // vale a pena procurar um servidor?
 let ficha = null; try { ficha = localStorage.getItem(CH) || null; } catch { /* sem disco */ }
 async function pedir(rota, metodo = 'GET', corpo) {
-  let r; try { r = await fetch(new URL(rota, API), { method: metodo, headers: { ...(corpo ? { 'content-type': 'application/json' } : {}), ...(ficha ? { authorization: 'Bearer ' + ficha } : {}) }, body: corpo && JSON.stringify(corpo), credentials: 'omit', signal: AbortSignal.timeout?.(20000) }); } catch { throw { code: 'unavailable' }; }
-  const v = await r.json().catch(() => null); if (r.ok && v) return v; throw { code: r.status === 401 ? 'entre' : r.status === 413 ? 'quota_exceeded' : r.status === 429 ? 'resource_exhausted' : r.status >= 500 ? 'unavailable' : 'invalid_argument', erro: v?.erro };
+  let r, t; try { r = await fetch(new URL(rota, API), { method: metodo, headers: { ...(corpo ? { 'content-type': 'application/json' } : {}), ...(ficha ? { authorization: 'Bearer ' + ficha } : {}) }, body: corpo && JSON.stringify(corpo), credentials: 'omit', signal: AbortSignal.timeout?.(20000) }); t = await r.text(); } catch { throw { code: 'unavailable' }; }
+  let v = null; try { v = JSON.parse(t); } catch { /* não é do nosso servidor */ } if (r.ok && v) return v; throw { code: r.status === 401 ? 'entre' : r.status === 413 ? 'quota_exceeded' : r.status === 429 ? 'resource_exhausted' : r.status >= 500 ? 'unavailable' : 'invalid_argument', erro: v?.erro };
 }
 const guardar = (f, fica) => { ficha = f; try { if (f && fica) localStorage.setItem(CH, f); else localStorage.removeItem(CH); } catch { /* sem disco */ } };
 class Site {
@@ -31,4 +31,4 @@ class Sala { // mesmo jeito da sala do Claude: presence, onPeers, onConnection
 }
 let _sala; const aSala = () => (_sala ||= new Sala());
 export const salaPropria = () => (web && sala ? aSala() : null); // endereço da sala escrito na página: tenta até conseguir
-let achado; export const site = () => (achado ||= !web ? Promise.resolve(null) : (async () => { for (let i = 0; i < 4; i++) { try { const v = await pedir('estado'); return v.vkings === 1 ? new Site(v.uid) : null; } catch (e) { if (e.code !== 'unavailable') return null; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); } } return null; })());
+let achado; export const site = () => (achado ||= !web ? Promise.resolve(null) : (async () => { for (let i = 0; i < 4; i++) { try { const v = await pedir('estado'); return v.vkings === 1 ? new Site(v.uid) : null; } catch (e) { if (e.code !== 'unavailable') return null; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); } } achado = null; return undefined; })()); // undefined: fora do ar agora (dá para tentar mais tarde); null: aqui não há servidor

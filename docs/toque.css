@@ -59,3 +59,34 @@ section#obra .vila .povo{grid-column:1/-1;font-size:16px;color:var(--dim);margin
 .controle .screen :is(button,input,a,summary):focus{outline:3px solid var(--gold);outline-offset:3px}
 .controle #trato .ex button.foco{outline:3px solid var(--gold);outline-offset:2px}
 #botoes{z-index:9;background:#070b10f2}#botoes .qual{font-size:30px;font-weight:800;color:var(--gold)}
+
+/* leitura: letras sobre fundo claro ou cheio, painéis sem o jogo atravessando por trás, e cada aviso no seu lugar */
+#hud{text-shadow:0 1px 3px #000,0 0 7px #000b}#goal small{font-size:16px}#bolsa small{font-size:14px;color:var(--bone)}#cred{font-size:14px!important;opacity:.85!important}
+#fala{width:max-content;max-width:min(780px,88vw);padding:7px 20px;background:#070b1085;clip-path:polygon(9px 0,100% 0,calc(100% - 9px) 100%,0 100%)}
+#trato{right:0;padding:12px 26px 12px 64px;background:linear-gradient(270deg,#070b10c4 55%,#070b1000)}#trato small,#trato .conf{color:var(--bone)}
+#nota{padding:3px 14px 3px 12px;background:linear-gradient(90deg,#070b10a6 60%,#070b1000)}#papo{bottom:206px}
+body.painel #hud{z-index:8;opacity:1!important}body.painel #hud>:not(#nota):not(#toast){opacity:0!important;visibility:hidden!important}body.painel #nota,.touch.painel #nota{left:auto;right:26px;top:18px;bottom:auto;translate:none;max-width:min(420px,56vw);background:#0a0f14e6}
+#hud:has(#boss.on) #fala{bottom:152px}#hud:has(#nau:not([hidden])) #honra{bottom:172px}#hud:has(#nau:not([hidden])) #nota{bottom:216px}#hud:has(#nau:not([hidden])) #papo{bottom:272px}
+#bando>.row:last-child,#mochila>.row:last-child,#amigos>.row:last-child{position:sticky;bottom:0;z-index:1;width:max-content;padding:10px 0 12px;filter:drop-shadow(0 0 8px #070b10)}#mapa small{font-size:16px}#bando .lenda b{flex:none}
+@media(min-width:1700px) and (min-height:900px){#hud>:not(#pops):not(#amigos-nomes):not(#mira):not(#trava),.screen>*,#planta{zoom:1.2}#toast{width:75vw}}
+@media(min-width:2400px) and (min-height:1250px){#hud>:not(#pops):not(#amigos-nomes):not(#mira):not(#trava),.screen>*,#planta{zoom:1.6}#toast{width:56vw}}
+
+.touch #touch button{font-size:max(13px,calc(var(--u)*.225))}.touch #touch button[data-k=prov]{font-size:12.5px;letter-spacing:-.03em}.touch #bolsa small{font-size:13px}.touch #goal small{font-size:15px}
+.touch #trato{right:auto;padding:8px 40px 8px 8px;margin:-8px 0 0 -8px;background:linear-gradient(90deg,#070b10b0 60%,#070b1000)}.touch #trato .ex button{box-sizing:border-box;min-height:44px;display:flex;align-items:center;padding:3px 13px!important;background:#070b10d0}
+.touch.trato #papo,.touch.menuaberto :is(#bolsa,#nau,#honra,#toast,#trato){display:none}
+.touch.trato #hud:has(#fala.on) :is(#compass,#goal){opacity:0}.touch.trato #fala{bottom:auto;top:var(--t)}.touch.trato #nota{top:auto;bottom:18px;max-width:34vw}
+.touch #boss,.touch #hud #boss{bottom:auto;top:calc(var(--t) + 96px)}.touch #boss strong{font-size:22px}.touch #boss .bar{height:13px;margin-top:3px}section#loja .itens,section#obra>.itens{grid-auto-rows:max-content}
+/* deitado */
+@media(min-width:601px){.touch #hud:has(#boss.on) #fala{bottom:64px}.touch #honra{bottom:auto;top:calc(var(--t) + 82px);left:var(--e);translate:none;text-align:left}.touch.trato #honra{top:calc(var(--t) + 34px)}.touch #nota{top:112px}.touch #hud:has(#boss.on) #nota{top:162px}.touch #hud:has(#nau:not([hidden])) #honra{top:calc(var(--t) + 172px)}.touch #hud:has(#nau:not([hidden])) #nota{bottom:auto}.touch #toast{top:42%}.touch.painel #hud #nota{top:12px}
+.touch.trato #fala{left:calc(var(--e) + 214px);translate:none;max-width:calc(100vw - 420px)}.touch.trato #hud #nota{top:auto;bottom:18px}}
+@media(max-height:500px){.touch #trato strong{max-width:150px;font-size:22px;line-height:1}.touch #trato .ex{left:172px;top:16px}.touch #touch button[data-k=obra]{top:calc(var(--t) + 52px);right:calc(var(--d) + 272px)}.screen{background:linear-gradient(90deg,#070b10f0 45%,#070b10a0 80%,#070b1050)}
+section#loja,section#obra{gap:8px;padding-block:10px}section#loja h2{font-size:30px;line-height:44px;max-width:44vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}section#loja>.ouro{position:absolute;top:18px;right:190px}section#loja>.abas{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}section#loja>.abas button{flex:none}section#loja>.row,section#obra>.row{position:absolute;top:10px;right:max(24px,env(safe-area-inset-right))}
+section#loja .itens,section#obra>.itens{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}section#loja .itens button{min-height:76px}section#obra h2{line-height:44px}section#obra>.itens{margin-top:0}section#obra .mats{top:10px;right:168px}section#obra .mats b{line-height:1}}
+/* em pé */
+@media(max-width:600px){.touch #trato{inset:calc(var(--t) + 186px) auto auto var(--e)}.touch #hud #nota{top:calc(var(--t) + 196px);bottom:auto}.touch #honra,.touch #hud #honra{top:calc(var(--t) + 250px);bottom:auto}.touch #toast{top:37%}.touch #papo{top:300px;width:62vw}
+.touch.trato #fala{top:calc(var(--t) + 52px);max-width:92vw}.touch.trato #hud #nota{top:auto;bottom:calc(var(--b) + var(--u)*3.6);max-width:86vw}.touch.luta #hud #fala,.touch.luta #hud:has(#boss.on) #fala{bottom:calc(var(--b) + var(--u)*2.76);left:16px;translate:none;box-sizing:border-box;max-width:calc(100vw - 32px - var(--u)*1.75);font-size:16px}
+.touch #hud #boss{top:calc(var(--t) + 192px);bottom:auto;width:86vw}.touch #boss strong{font-size:20px;white-space:nowrap}.touch #hud:has(#boss.on) #nota{top:calc(var(--t) + 362px)}.touch #hud:has(#nau:not([hidden])) #nota{top:calc(var(--t) + 276px);bottom:auto}.touch #hud:has(#nau:not([hidden])) #honra{top:calc(var(--t) + 324px);bottom:auto}.touch #hud:has(#nau:not([hidden])) #toast{top:46%}
+.touch.painel #hud #nota{top:auto;bottom:22px;right:14px;max-width:46vw}body.painel #toast{opacity:0!important}.lenda{gap:10px}
+section#bando,section#mochila{overflow:hidden}section#bando>.itens,section#mochila>.itens{flex:0 1 auto;min-height:0;overflow-y:auto;align-content:start;grid-auto-rows:max-content}section:is(#bando,#mochila)>:not(.itens){flex:none}#bando>.row:last-child,#mochila>.row:last-child{position:static;margin:0;padding:0;filter:none}}
+@media(max-height:500px){#bando>.row:last-child,#mochila>.row:last-child,#amigos>.row:last-child{position:fixed;top:12px;bottom:auto;right:max(24px,env(safe-area-inset-right));padding:0}body.painel #hud #nota,.touch.painel #hud #nota{top:10px;bottom:auto;left:350px;right:auto;max-width:200px;box-sizing:border-box;font-size:14px}.touch.menuaberto #fala{display:none}}
+@media(max-height:500px){.touch.trato #fala{box-sizing:border-box;width:max-content;font-size:16px;line-height:1.3}}

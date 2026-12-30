@@ -81,7 +81,7 @@ export class Juntos {
   constructor(G, M) {
     Object.assign(this, { G, M, amigos: new Map(), estado: window.claude?.use || possivel ? 'procurando' : 'nao', eu: '', fora: new Set(), ev: [], seq: 0, visto: new Map(), guardados: new Map(), mortos: new Map(), linhas: [], carona: null }); G.juntos = this; G.J_agora = () => performance.now() / 1000;
     Object.defineProperty(G, 'alvos', { configurable: true, get: () => { const g = G.cerco?.defesa; return this.amigos.size || g?.length ? [...(G.bandoVivo || []), ...(g || []), ...[...this.amigos.values()].filter((a) => a.aqui && a.alive && !a.barco && !a.leva)] : G.bandoVivo; } });
-    const s = $('#amigos'); s.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && b.type !== 'submit') this.botao(b.dataset.a); }); s.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#a-fala'); this.falar(i.value); i.value = ''; }); s.querySelector('form').addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.preventDefault(); M.fechar(); } e.stopPropagation(); });
+    const s = $('#amigos'); s.addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.form) this.botao(b.dataset.a); }); s.querySelector('form').addEventListener('submit', (e) => { e.preventDefault(); const i = $('#a-fala'); this.falar(i.value); i.value = ''; }); s.querySelector('form').addEventListener('keydown', (e) => { if (e.code === 'Escape') { e.preventDefault(); M.fechar(); } e.stopPropagation(); });
     if (this.estado === 'procurando') this.ligar(); this.dizerSala();
   }
   async ligar() {
@@ -90,7 +90,7 @@ export class Juntos {
       sala.onPeers((c) => this.gente(c.peers), cai); sala.onConnection((on) => { if (on) this.env = {}; this.mudar(on ? 'ligada' : 'fora'); }, cai); /* voltou: conta tudo de novo */ this.relogio = setInterval(() => this.enviar(), PASSO);
     } catch (e) { console.warn('Sala:', e?.code || e); this.mudar('nao'); }
   }
-  mudar(e) { if (this.estado === e) return; this.estado = e; this.dizerSala(); if (this.G.mode === 'amigos') this.montar(); }
+  mudar(e) { if (this.estado === e) return; const antes = this.estado; this.estado = e; this.dizerSala(); if (e === 'fora' && antes === 'ligada') this.caiuT = setTimeout(() => { this.caiuT = 0; this.caiu = true; this.linha('', 'A ligação com os outros caiu. Você continua jogando; ela volta sozinha.', '#e2a93b'); }, 4000); else if (e === 'ligada') { clearTimeout(this.caiuT); if (this.caiu) { this.caiu = false; this.linha('', 'O mundo online voltou.', '#9fd18a'); } } if (this.G.mode === 'amigos') this.montar(); }
   gente(L) { // quem entrou, quem saiu e o que cada um contou
     const vivos = new Set(); for (const p of L) { if (p.sameTab) { this.eu = p.peer; continue; } if (p.kind !== 'viewer' || this.fora.has(p.peer)) continue; const d = p.presence || {}; if (d.v !== 1) continue; vivos.add(p.peer); let a = this.amigos.get(p.peer); const novo = !a; if (novo) { this.amigos.set(p.peer, a = new Amigo(this, p.peer)); this.visto.set(p.peer, lista(d.e).reduce((m, x) => Math.max(m, num(x?.[0], 0, 1e9)), 0)); } if (a.bruto !== d) { a.bruto = d; a.receber(d); if (!novo) this.ouvir(a, lista(d.e)); } if (novo) { this.linha('', `${a.nome} entrou no jogo`, a.cor); this.dizerSala(); } }
     for (const [k, a] of this.amigos) if (!vivos.has(k)) { this.linha('', `${a.nome} saiu`, a.cor); a.sair(); this.amigos.delete(k); this.dizerSala(); } if (this.G.mode === 'amigos') this.montar();

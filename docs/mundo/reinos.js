@@ -1,6 +1,6 @@
 // Ergue os reinos: vilas com salão e trono, píeres, a floresta densa de Skógarheim, o gelo de Vetrheim e o vulcão de Eldmark.
 import * as THREE from 'three';
-import { ILHAS, semear, rnd, clamp, lerp, smooth, soloAt, heightAt, dirtAt, slopeAt, addCircle, boxes, sombra, plataforma, gaivotas, U, NOISE, SITES } from '../world.js';
+import { ILHAS, semear, semente, rnd, clamp, lerp, smooth, soloAt, heightAt, dirtAt, slopeAt, addCircle, boxes, sombra, plataforma, gaivotas, U, NOISE, SITES } from '../world.js';
 import { Floresta, samambaia, moita, folha } from '../cenario/plantas.js';
 import * as obras from '../cenario/obras.js'; import * as of from '../cenario/oficios.js';
 import { Obra, tora, mover, rr } from '../cenario/formas.js';
@@ -33,11 +33,13 @@ function plantar(I, grupo, cen, base) {
 }
 
 // píer: rampa da praia até a água funda; devolve onde os barcos ficam amarrados
+const cais = [];
 export function porto(I, grupo, cen, lado = 0) {
   const [dx, dz] = I.saida, px = -dz, pz = dx, X0 = I.x + I.vila.x + px * lado, Z0 = I.z + I.vila.z + pz * lado; let s = 34; while (soloAt(X0 + dx * s, Z0 + dz * s) > 0.75 && s < (I.cais || 130)) s += 0.5; let f = s; while (soloAt(X0 + dx * f, Z0 + dz * f) > -2.6 && f < s + 40) f += 0.5;
   const w = Math.min(17, (f - s + 9) / 2), m = s - 4 + w, x = X0 + dx * m, z = Z0 + dz * m, a = Math.atan2(-dz, dx), ini = soloAt(X0 + dx * (s - 4), Z0 + dz * (s - 4)), alt = (u) => lerp(ini + 0.02, 1.25, smooth(-w, -w + 6, u)), d = 1.7, o = obras.pier(cen, w, d, alt, (u, v) => soloAt(x + dx * u + px * v, z + dz * u + pz * v));
   o.position.set(x, 0, z); o.rotation.y = a; grupo.add(o); plataforma(x, z, a, w, d, alt); const em = (u, v) => ({ x: x + dx * u + px * v, z: z + dz * u + pz * v });
   for (const [u, v, n, t] of [[-w + 2, 2.6, 'barrel', 1], [-w + 1, -2.6, 'crate_A_big', 1], [w - 1, -1.1, 'crate_A_big', 0.7]]) { const p = em(u, v), k = obras.objeto(cen, n, t); k.position.set(p.x, heightAt(p.x, p.z), p.z); k.rotation.y = rnd() * 6; grupo.add(k); addCircle(p.x, p.z, t * 0.5); }
+  { const g0 = semente(), t = obras.tocha(cen), q = em(-w + 2.6, 1.5), y = alt(-w + 2.6); semear(g0); t.position.set(q.x, y - 0.05, q.z); grupo.add(t); cais.push({ x: q.x, z: q.z, y: y + 2.7, torch: true, lit: true }); } // tocha na entrada do píer: de noite e na chuva dá para ver onde se pisa
   const L = em(w - 0.6, 1.3), l = obras.tocha(cen); l.position.set(L.x, 1.2, L.z); grupo.add(l);
   return { ilha: I, x, z, a, w, d, dir: [dx, dz], lado: [px, pz], em, tocha: { x: L.x, z: L.z, y: 3.9, torch: true, lit: true }, fim: em(w, 0), chegada: em(w - 3, 0), entrada: em(-w + 1, 0), vagas: { navio: { ...em(w - 5, 4.1), yaw: Math.atan2(dx, dz) }, bote: { ...em(w - 3.6, -2.95), yaw: Math.atan2(dx, dz) } } };
 }
@@ -70,5 +72,5 @@ export function erguer(G, cen) { // chamado uma vez, na tela de carregamento
     R.floresta = plantar(I, grupo, cen, W.floresta); R.campo = erguerCampo(R, I, grupo, cen, W); R.gaivotas = gaivotas(0, R.porto.chegada.x, R.porto.chegada.z); grupo.add(R.gaivotas.o);
   }
   G.reinos = reinos; const quadro = W.quadro; W.quadro = (p, f) => { quadro(p, f); for (const R of reinos) { const d = Math.hypot(p.x - R.x, p.z - R.z); R.grupo.visible = d < (R.id === 'hrafnvik' ? 760 : 760); if (R.grupo.visible) { R.cidade?.quadro(p); R.campo?.quadro(p); R.floresta?.quadro(p, f); if (d < 420) R.gaivotas?.quadro(G.time); } } };
-  erguerBar(G, cen); erguerPortoes(G, cen, reinos); erguerTrilhas(G, cen, reinos); return reinos;
+  erguerBar(G, cen); erguerPortoes(G, cen, reinos); erguerTrilhas(G, cen, reinos); W.fires.push(...cais); return reinos;
 }

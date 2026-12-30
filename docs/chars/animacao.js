@@ -1,6 +1,6 @@
 // Animações humanoides: um único acervo serve a qualquer esqueleto reconhecido (retarget em tempo de carga, com cache).
 import * as THREE from 'three';
-import { mapear, DEDO, acaoDoNome } from './ossos.js';
+import { mapear, DEDO, acaoDoNome } from './ossos.js'; import { folga } from './fusao.js';
 import { ACOES_VIDA, VIDA_UMA_VEZ, criarGestos } from './gestos.js';
 
 const M1 = '1H_Melee_Attack_', M2 = '2H_Melee_Attack_', RA = '2H_Ranged_';
@@ -128,5 +128,5 @@ export class Acervo {
   doBase(nome) { const c = nome && this.base?.clipes.get(nome); return c ? { clip: c, rig: this.base.rig } : null; }
   rigDe(u, g) { if (!this.rigs.has(u)) this.rigs.set(u, new Rig(g.scene)); return this.rigs.get(u); }
   adaptar(f, rig) { const k = f.clip.uuid + rig.assinatura; let c = this.cache.get(k); if (!c) this.cache.set(k, c = converter(f.clip, f.rig, rig)); return c; } // esqueletos iguais compartilham o mesmo clipe
-  async clipe(rig, estilo, acao, proprios) { const f = await this.fonte(estilo, acao, proprios); return f && this.adaptar(f, rig); }
+  async clipe(rig, estilo, acao, proprios) { const f = await this.fonte(estilo, acao, proprios); if (f && !this.cache.has(f.clip.uuid + rig.assinatura)) await folga(); return f && this.adaptar(f, rig); }
 }

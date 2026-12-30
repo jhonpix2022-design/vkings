@@ -54,7 +54,7 @@ export class Portoes {
       for (const id of new Set(ids)) { const n = v.npcs.find((x) => x.id === id && x.portao), p = await v.sis.criar(id, { nivel: 2 }); v.vestiu(n, p); for (const a of ACOES_VILA) { await p.preparar(a); await new Promise((ok) => setTimeout(ok, 0)); } v.guardar(id, p); }
     } catch (e) { console.warn('Guardas do portão:', e); }
   }
-  diz(v, n, l, o) { v.dizer(n, sort(l).replaceAll('{r}', NOMER[v.r.id]), o); }
+  diz(v, n, l, o) { v.dizer(n, v.trocar(sort(l).replaceAll('{r}', NOMER[v.r.id]), n), o); }
   opcoes(n, v) {
     if (!n.portao) return []; const noite = (this.G.hora || 0) > 2.3; return [{ t: 'O que há lá fora?', f: () => this.G.lacos.dialogo(v, n, 'O que há depois do portão?', noite ? ['Lobos em bando e gente que mata por moeda. Fique perto do fogo.', 'De noite a mata não tem dono. Aqui dentro tem: somos nós.'] : this.G.cerco?.vira(v.r.id) ? ['Vi fumaça onde não mora ninguém. Durma com a arma perto.', 'Os corvos estão calados. Isso nunca é bom.'] : ['De dia, caçadores e mercadores. Quando a luz cair, volte para dentro.', 'Estrada limpa até onde eu vejo. Eu não vejo longe.'], { humor: 0.2, gesto: 'aponta', fim: () => v.marcar(n, 1) }) }];
   }

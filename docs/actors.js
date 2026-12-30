@@ -215,23 +215,23 @@ export class Player {
   }
 }
 
-import { TIPO, FALAS, tipoDe } from './mundo/foras.js';
+import { TIPO, FALAS, CRESCE, tipoDe } from './mundo/foras.js';
 const K0 = (e) => e.kind === 'jarl';
-const KIND = {
+export const KIND = {
   minion: { hp: 105, dmg: 13, sp: 4.4, sc: 1, reach: 1.8, tell: 0.7, src: 'minion', vivo: true, mata: true }, // ladrão ou vândalo
   warrior: { hp: 195, dmg: 25, sp: 4.4, sc: 1.02, reach: 2, tell: 0.6, src: 'warrior', vivo: true, mata: true }, // matador de aluguel
-  pirata: { hp: 115, dmg: 15, sp: 3.9, sc: 1, reach: 1.9, tell: 0.66, src: 'warrior', vivo: true },
-  capitao: { hp: 240, dmg: 22, sp: 4, sc: 1.04, reach: 2.05, tell: 0.6, src: 'warrior', vivo: true },
-  jarl: { hp: 950, dmg: 27, sp: 4.5, sc: 1.14, reach: 2.7, tell: 0.58, src: 'warrior', vivo: true, mata: true, chefe: true },
-  troll: { hp: 820, dmg: 25, sp: 3.5, sc: 1.7, reach: 3.3, tell: 0.78, src: 'warrior', vivo: true, chefe: true, magia: 'pedra' },
-  gelo: { hp: 920, dmg: 22, sp: 3.8, sc: 1.8, reach: 3.4, tell: 0.66, src: 'warrior', vivo: true, chefe: true, magia: 'gelo' },
-  fogo: { hp: 1050, dmg: 25, sp: 4, sc: 1.8, reach: 3.4, tell: 0.6, src: 'warrior', vivo: true, chefe: true, magia: 'fogo' },
+  pirata: { hp: 170, dmg: 27, cd: 0.9, sp: 3.9, sc: 1, reach: 1.9, tell: 0.66, firme: 0.3, src: 'warrior', vivo: true },
+  capitao: { hp: 370, dmg: 37, cd: 0.9, sp: 4, sc: 1.04, reach: 2.05, tell: 0.6, firme: 0.5, src: 'warrior', vivo: true },
+  jarl: { hp: 1100, dmg: 36, sp: 4.5, sc: 1.14, reach: 2.7, tell: 0.58, src: 'warrior', vivo: true, mata: true, chefe: true },
+  troll: { hp: 1540, dmg: 51, sp: 3.5, sc: 1.7, reach: 3.3, tell: 0.78, src: 'warrior', vivo: true, chefe: true, magia: 'pedra' },
+  gelo: { hp: 1650, dmg: 51, sp: 3.8, sc: 1.8, reach: 3.4, tell: 0.66, src: 'warrior', vivo: true, chefe: true, magia: 'gelo' },
+  fogo: { hp: 1800, dmg: 49, sp: 4, sc: 1.8, reach: 3.4, tell: 0.6, src: 'warrior', vivo: true, chefe: true, magia: 'fogo' },
 };
 const EATK = { '1H_Melee_Attack_Chop': 0.42, '1H_Melee_Attack_Slice_Diagonal': 0.38, '1H_Melee_Attack_Slice_Horizontal': 0.38, '1H_Melee_Attack_Jump_Chop': 0.47, '2H_Melee_Attack_Spin': 0.45, '1H_Melee_Attack_Stab': 0.44, '2H_Melee_Attack_Slice': 0.4 };
 
 export class Draugr {
   constructor(m, G, kind, x, z, camp, buried) {
-    const imp = m.fabrica?.[kind]?.(), quemE = imp?.o.userData.personagem?.ficha, tipo = KIND[kind].mata && !KIND[kind].chefe ? tipoDe(quemE?.id, kind) : null, K = tipo ? { ...KIND[kind], ...TIPO[tipo] } : KIND[kind]; this.tipo = tipo; Object.assign(this, { G, kind, K, camp, hp: K.hp, max: K.hp, alive: true, rad: 0.45 * K.sc, tall: (K.vivo ? 1.9 : 2.35) * K.sc, home: { x, z }, state: buried ? 'buried' : 'idle', t: 0, cd: 1 + Math.random(), flash: 0, side: Math.random() < 0.5 ? -1 : 1, kv: new THREE.Vector3(), dist: 99 });
+    const imp = m.fabrica?.[kind]?.(), quemE = imp?.o.userData.personagem?.ficha, tipo = KIND[kind].mata && !KIND[kind].chefe ? tipoDe(quemE?.id, kind) : null, K = tipo ? { ...KIND[kind], ...TIPO[tipo] } : KIND[kind]; this.tipo = tipo; Object.assign(this, { G, kind, K, camp, hp: K.hp, max: K.hp, alive: true, rad: 0.45 * K.sc, tall: (K.vivo ? 1.9 : 2.35) * K.sc, home: { x, z }, state: buried ? 'buried' : 'idle', t: 0, cd: 1 + Math.random(), flash: 0, side: Math.random() < 0.5 ? -1 : 1, kv: new THREE.Vector3(), dist: 99 }); this.medir();
     this.o = imp ? imp.o : cloneSkinned(m[K.src]); this.o.scale.setScalar(K.sc); this.pos = this.o.position; this.pos.set(x, heightAt(x, z), z); this.yaw = Math.random() * 6; this.o.rotation.y = this.yaw;
     { const p = this.o.userData.personagem; if (p) p.corta = true; } /* fora da vista não é desenhado */ this.mats = []; this.own = new Map(); this.copias = new Set(); this.vestir();
     this.eye ||= { emissive: new THREE.Color(), emissiveIntensity: 0, dispose() {} };
@@ -247,7 +247,9 @@ export class Draugr {
     for (let k = 0; k < 40; k++) { const a = Math.random() * 6.283, d = 13 + Math.random() * 7, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d, y = heightAt(x, z); if (y < 0.7 || Math.abs(y - p.y) > 5 || blocked(x, y + 1, z)) continue; let q = -Math.hypot(x - this.home.x, z - this.home.z) * 0.02; if (olha) { const v = ((x - c.position.x) * olha.x + (z - c.position.z) * olha.z) / Math.hypot(x - c.position.x, z - c.position.z) / Math.max(0.2, Math.hypot(olha.x, olha.z)); if (v < 0.35) q += 3; } for (const s of [0.35, 0.55, 0.75, 0.9]) { const tx = lerp(p.x, x, s), tz = lerp(p.z, z, s), ty = lerp(p.y, y, s) + 1.2; if (ty < heightAt(tx, tz) || tronco(tx, ty, tz) || blocked(tx, ty, tz)) { q += 2; break; } } if (q > mq) { mq = q; m = { x, z }; } }
     if (m) this.pos.set(m.x, heightAt(m.x, m.z), m.z);
   }
-  rise() {
+  medir() { const n = !this.K.chefe ? Math.min(3, this.G.save?.lit?.length || 0) : 0, cerco = this.camp === 'cerco', f = cerco ? 0.74 : CRESCE.hp[n], k = f / (this.fHp || 1); this.fHp = f; this.hp *= k; this.max *= k; this.forca = cerco ? 0.85 : CRESCE.dmg[n] * (this.camp === 'noite' && n ? 1.4 : 1); this.forca *= (this.peso || 1) * (n > 2 && /^r\d/.test(this.camp) ? 1.25 : 1); /* com os três fogos acesos, só os melhores ainda andam na estrada */ } // no cerco vêm em ondas, mais leves; fora dele, cada fogueira acesa traz gente mais dura
+  pesar(p) { this.hp = this.max = this.max * p; this.forca *= p; this.peso = p; } // luta marcada da história: o mesmo capanga, mais duro
+  rise() { this.medir();
     if (this.K.mata) { const { G } = this, chefe = this.K.chefe; if (!chefe) this.esconderijo(); this.state = 'rise'; this.t = 0; this.o.visible = true; this.yaw = Math.atan2(G.pl.pos.x - this.pos.x, G.pl.pos.z - this.pos.z); if (chefe) this.an.play('Taunt_Longer', { once: true, speed: 0.95 }); else { this.an.play('Running_C', { speed: 1 }); G.audio.noise?.(1800, 700, 0.35, 0.3); G.gritaram ??= -99; if (this.tipo && G.time - G.gritaram > 9) { G.gritaram = G.time; G.hud.legenda(TIPO[this.tipo].nome, FALAS[this.tipo][Math.random() * 3 | 0], 3); G.audio.voz?.(this.o.userData.personagem?.ficha.sexo === 'f' ? 'f' : 'm', 2, 0.8, 2); } } return; }
     this.state = 'rise'; this.t = 0; this.o.visible = true; this.yaw = Math.atan2(this.G.pl.pos.x - this.pos.x, this.G.pl.pos.z - this.pos.z); this.an.play('Spawn_Ground_Skeletons', { once: true, speed: this.kind === 'jarl' ? 1.1 : 1.6 }); this.G.audio.rise(); }
   aggro() { if (this.state === 'idle') { this.state = 'chase'; this.t = 0; } }
@@ -268,7 +270,7 @@ export class Draugr {
     if (this.hp <= 0) return this.die(); if (G.bandidos?.abalou(this)) return;
     if (this.state === 'idle') G.enemies.forEach((e) => { if (e.camp === this.camp) e.aggro(); });
     if (this.K.chefe) { if (!this.half && this.hp < this.max * 0.5) { this.half = true; this.state = 'roar'; this.t = 0; this.an.play('Taunt_Longer', { once: true, speed: 1.3 }); if (K0(this)) G.jarlRage(this); else G.chefes.furia(this); } }
-    else if ((heavy ? !(this.K.mata && this.seguidos >= 3 && G.time - this.ultimoT < 1.5) : this.state !== 'attack' && !(Math.random() < this.K.firme) && !(this.K.mata && this.seguidos >= 2 && G.time - this.ultimoT < 1.5)) && (!de?.pos || Math.random() < 0.35)) { this.seguidos = G.time - (this.ultimoT ?? -9) < 1.5 ? (this.seguidos || 0) + 1 : 1; this.ultimoT = G.time; /* ninguém apanha para sempre sem reagir */ this.state = 'stun'; this.t = 0; this.stunFor = heavy ? 0.7 : 0.38; this.an.play('Hit_A', { once: true, speed: heavy ? 1 : 1.6, fade: 0.05, restart: true }); }
+    else if ((heavy ? !(this.seguidos >= 3 && G.time - this.ultimoT < 1.5) : this.state !== 'attack' && !(Math.random() < this.K.firme) && !(this.seguidos >= 2 && G.time - this.ultimoT < 1.5)) && (!de?.pos || Math.random() < 0.35)) { this.seguidos = G.time - (this.ultimoT ?? -9) < 1.5 ? (this.seguidos || 0) + 1 : 1; this.ultimoT = G.time; /* ninguém apanha para sempre sem reagir */ this.state = 'stun'; this.t = 0; this.stunFor = heavy ? 0.7 : 0.38; this.an.play('Hit_A', { once: true, speed: heavy ? 1 : 1.6, fade: 0.05, restart: true }); }
   }
   // materiais próprios, para piscar ao ser atingido; acompanham texturas, reflexos e malhas que chegam depois
   vestir() {
@@ -320,9 +322,9 @@ export class Draugr {
       if (!this.did && a >= hit) {
         this.did = true; const slam = this.jump || this.atk.includes('Spin'), R = slam ? 3.9 : K.reach + (this.est.alc || 0) + 0.5, ok = d - this.rad - 0.4 < R && Math.abs(pl.pos.y - pos.y) < (slam ? 0.9 : 1.8) && (slam || angDiff(this.yaw, to) < (this.atk.includes('Stab') ? 0.6 : 0.95)) && (pl !== G.pl || !muro(pos, pl.pos));
         if (slam) { G.fx.ring(pos.x, pos.y, pos.z, R); G.shake(0.6); G.audio.slam(); } else G.audio.swing(this.kind !== 'minion');
-        if (ok) { const tras = K.costas && angDiff(pl.yaw ?? 0, Math.atan2(pos.x - pl.pos.x, pos.z - pl.pos.z)) > 2 ? K.costas : 1, h = pl.hurt(K.dmg * (slam ? 1.25 : 1) * tras, this, slam || K.chefe || tras > 1); if (h === 'hit' && this.tipo === 'ladrao' && pl === G.pl) this.furtar(); } if (slam) for (const a of G.alvos || G.bandoVivo || []) if (a !== pl && !a.so && Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) < R) a.hurt(K.dmg, this, true);
+        if (ok) { const tras = K.costas && angDiff(pl.yaw ?? 0, Math.atan2(pos.x - pl.pos.x, pos.z - pl.pos.z)) > 2 ? K.costas : 1, h = pl.hurt(K.dmg * this.forca * (slam ? 1.25 : 1) * tras, this, slam || K.chefe || tras > 1); if (h === 'hit' && this.tipo === 'ladrao' && pl === G.pl) this.furtar(); } if (slam) for (const a of G.alvos || G.bandoVivo || []) if (a !== pl && !a.so && Math.hypot(a.pos.x - pos.x, a.pos.z - pos.z) < R) a.hurt(K.dmg, this, true);
       }
-      if (this.state === 'attack' && a > 0.93) { this.state = 'chase'; this.cd = K.chefe ? (this.half ? 0.55 : 1.1) + Math.random() * 0.6 : 1.5 + Math.random() * 1.4; this.side *= -1; this.eye.emissiveIntensity = 5; bateu(this, G); }
+      if (this.state === 'attack' && a > 0.93) { this.state = 'chase'; this.cd = K.chefe ? (this.half ? 0.55 : 1.1) + Math.random() * 0.6 : (K.cd || 1.5) + Math.random() * 1.4; this.side *= -1; this.eye.emissiveIntensity = 5; bateu(this, G); }
     }
     if (this.alive) {
       for (const e of G.enemies) if (e !== this && e.alive && e.state !== 'buried') { const ex = pos.x - e.pos.x, ez = pos.z - e.pos.z, q = Math.hypot(ex, ez), m = this.rad + e.rad + 0.35; if (q < m && q > 0.01) { vx += ex / q * (m - q) * 7; vz += ez / q * (m - q) * 7; } }
@@ -338,7 +340,7 @@ export class Draugr {
   sumir() { const { G } = this; if (this.gid) G.juntos?.morreu(this.gid); this.alive = false; G.scene.remove(this.o); this.o.userData.personagem?.descartar(); this.gone = true; this.mats.forEach((m) => m.dispose()); this.eye.dispose(); }
   livreAte(pl) { const { pos } = this, d = Math.hypot(pl.pos.x - pos.x, pl.pos.z - pos.z); for (let s = 1.5; s < d - 1; s += 1.2) { const k = s / d, x = lerp(pos.x, pl.pos.x, k), z = lerp(pos.z, pl.pos.z, k), y = lerp(pos.y, pl.pos.y, k) + 1.45; if (y < heightAt(x, z) + 0.15 || tronco(x, y, z)) return false; } return true; }
   soltarFlecha(pl) { // na direção de quem corre, com erro que cresce com a distância
-    const { G, pos } = this, v = 27, d = Math.hypot(pl.pos.x - pos.x, pl.pos.z - pos.z), t = d / v, e = 0.12 + d * 0.022, V = pl.v || { x: 0, z: 0 }, de = { x: pos.x + Math.sin(this.yaw) * 0.6, y: pos.y + 1.5, z: pos.z + Math.cos(this.yaw) * 0.6 }, r = () => (Math.random() - 0.5) * 2 * e, meu = pl === G.pl; G.audio.corda(); G.flechas.atirar(de, mirar(de, { x: pl.pos.x + V.x * t * 0.7 + r(), y: pl.pos.y + 1.15 + r() * 0.5, z: pl.pos.z + V.z * t * 0.7 + r() }, v), { dono: meu ? 'pirata' : 'cena', dano: this.K.dmg * 0.95 }); if (!meu && Math.random() < 0.55) setTimeout(() => { if (this.alive && pl.alive) pl.hurt(this.K.dmg * 0.8, this, false); }, t * 1000);
+    const { G, pos } = this, v = 27, d = Math.hypot(pl.pos.x - pos.x, pl.pos.z - pos.z), t = d / v, e = 0.12 + d * 0.022, V = pl.v || { x: 0, z: 0 }, de = { x: pos.x + Math.sin(this.yaw) * 0.6, y: pos.y + 1.5, z: pos.z + Math.cos(this.yaw) * 0.6 }, r = () => (Math.random() - 0.5) * 2 * e, meu = pl === G.pl; G.audio.corda(); G.flechas.atirar(de, mirar(de, { x: pl.pos.x + V.x * t * 0.7 + r(), y: pl.pos.y + 1.15 + r() * 0.5, z: pl.pos.z + V.z * t * 0.7 + r() }, v), { dono: meu ? 'pirata' : 'cena', dano: this.K.dmg * this.forca * 0.95 }); if (!meu && Math.random() < 0.55) setTimeout(() => { if (this.alive && pl.alive) pl.hurt(this.K.dmg * 0.8, this, false); }, t * 1000);
   }
   strike(force) {
     const L = this.K.chefe ? ['1H_Melee_Attack_Slice_Horizontal', '1H_Melee_Attack_Chop', ...(this.half ? ['2H_Melee_Attack_Spin'] : [])] : this.est.L.filter((n) => this.an.a[n]);

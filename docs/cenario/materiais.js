@@ -69,9 +69,9 @@ function ruidoTex() {
 export function materialSolo(c, I) {
   const S = c.solo;
   return tune(new THREE.MeshStandardMaterial({ roughness: 1 }), 'solo', (s) => {
-    Object.assign(s.uniforms, { uMap: { value: I.mapa }, uOrg: { value: I.org }, uNeve: { value: new THREE.Vector2(...I.neve) }, uTom: { value: new THREE.Vector3(...I.tom) }, uDet: U.uDet, uMolha: U.uMolha, tR: { value: ruidoTex() }, tC: { value: S.cor }, tN: { value: S.normal }, tO: { value: S.orm } });
+    Object.assign(s.uniforms, { uMap: { value: I.mapa }, uOrg: { value: I.org }, uNeve: { value: new THREE.Vector2(...I.neve) }, uTom: { value: new THREE.Vector3(...I.tom) }, uDet: U.uDet, uMolha: U.uMolha, uChuva: U.uChuva, tR: { value: ruidoTex() }, tC: { value: S.cor }, tN: { value: S.normal }, tO: { value: S.orm } });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=position;vN=normal;');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;uniform highp sampler2DArray tC,tN,tO;uniform sampler2D tR;uniform float uDet,uMolha;uniform vec2 uNeve;uniform vec3 uTom;' + MAPFN + TRIP + `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW,vN;uniform highp sampler2DArray tC,tN,tO;uniform sampler2D tR;uniform float uDet,uMolha,uChuva;uniform vec2 uNeve;uniform vec3 uTom;' + MAPFN + TRIP + `
       vec2 px,py,qx,qy;
       vec4 lc(float l,float k,vec2 o,float longe){vec2 p=vW.xz*k+o;vec3 a=textureGrad(tC,vec3(p,l),px*k,py*k).rgb;if(longe>.01){mat2 m=mat2(.8,.6,-.6,.8);vec2 q=m*vW.xz*k*.27;a=mix(a,textureGrad(tC,vec3(q,l),m*px*k*.27,m*py*k*.27).rgb,longe*.65);}return vec4(a,1.);}
       vec3 lo(float l,float k){return textureGrad(tO,vec3(vW.xz*k,l),px*k,py*k).rgb;}
@@ -81,17 +81,18 @@ export function materialSolo(c, I) {
       float big=texture2D(tR,vW.xz*.035/8.).r,mid=texture2D(tR,vW.xz*.4/8.).r,gr=texture2D(tR,vW.xz*.11).g;if(uDet<.5)longe=0.;vec4 L=land(vW.xz);
       float up=gw.y+(mid-.45)*.14,copa=L.b;
       float sn=smoothstep(uNeve.x,uNeve.y,vW.y+(big-.45)*min(20.,uNeve.y*1.2))*smoothstep(.56,.76,up),rk=smoothstep(.86,.74,up),sd=smoothstep(2.9,1.5,vW.y+(mid-.45)*2.);
-      float w[6];w[5]=sn;w[2]=rk*(1.-sn);float r=1.-w[5]-w[2];w[3]=r*sd;r-=w[3];w[1]=r*smoothstep(.3,.72,L.g+(mid-.45)*.75);r-=w[1];w[4]=r*smoothstep(.22,.62,copa+(mid-.45)*.7);w[0]=r-w[4];
+      float tri=sn>.02?smoothstep(.2,.52,L.g+(mid-.45)*.35)*smoothstep(.72,.9,gw.y):0.,gasto=tri*smoothstep(.44,.95,L.g*.8+(mid-.45)*1.7); // neve pisada: nas trilhas e ruas ela fica batida (as marcas de bota estão em pegadas.js) e no mais gasto a terra aparece
+      float w[6];w[5]=sn*(1.-.66*gasto);w[2]=rk*(1.-sn);float r=1.-w[5]-w[2];w[3]=r*sd;r-=w[3];w[1]=r*smoothstep(.3,.72,L.g+(mid-.45)*.75);r-=w[1];w[4]=r*smoothstep(.22,.62,copa+(mid-.45)*.7);w[0]=r-w[4];
       float K[6];K[0]=.42;K[1]=.36;K[2]=.13;K[3]=.33;K[4]=.36;K[5]=.2;
       vec3 O[6];float top=0.;vec3 tw=pow(abs(gw),vec3(3.));tw/=tw.x+tw.y+tw.z;
       for(int i=0;i<6;i++){O[i]=vec3(1.,.9,.5);if(w[i]>.01){O[i]=i==2?trip(tO,2.,vW*K[2],tw):lo(float(i),K[i]);w[i]*=1.;top=max(top,w[i]+O[i].z*.45*min(1.,w[i]*6.));}}
       float soma=0.;for(int i=0;i<6;i++){w[i]=w[i]>.01?max(0.,w[i]+O[i].z*.45*min(1.,w[i]*6.)-top+.2):0.;soma+=w[i];}
       vec3 c=vec3(0.),nn=vec3(0.);float rug=0.,ao=0.;vec3 Eo=normalize(cameraPosition-vW);vec2 inc=Eo.xz/max(Eo.y,.4)*.075*uDet*smoothstep(14.,5.,dv); // o relevo se desloca com o olhar
       for(int i=0;i<6;i++){float q=w[i]/soma;if(q<.004)continue;vec3 a;
-        if(i==2){a=trip(tC,2.,vW*K[2],tw);if(uDet>.5)a=mix(a,trip(tC,2.,vW*K[2]*.23,tw),.45);a*=1.5*(.8+.5*texture2D(tR,vec2(vW.x+vW.z,vW.y*2.6)*.025).r);if(uDet>.5)nn+=q*tripN(vW*K[2],tw)*1.25;}
+        if(i==2){a=trip(tC,2.,vW*K[2],tw);if(uDet>.5)a=mix(a,trip(tC,2.,vW*K[2]*.23,tw),.45);a*=1.5*(.8+.5*texture2D(tR,vec2(vW.x+vW.z,vW.y*2.6)*.025).r);if(uDet>.5)nn+=q*tripN(vW*K[2],tw)*1.25;if(uDet>.5&&dv<30.){float fp=smoothstep(30.,10.,dv);vec3 pf=vW*.61+.37;a*=mix(1.,clamp(dot(trip(tC,2.,pf,tw),vec3(.3,.6,.1))*6.6,.45,1.8),.75*fp);nn+=q*tripN(pf,tw)*.95*fp;}} // de perto a pedra ganha grão fino
         else{vec2 of=inc*(O[i].z-.5)*K[i];a=lc(float(i),K[i],of,longe).rgb;if(dv<70.&&uDet>.5)nn+=q*ln(float(i),K[i],of)*1.3;a*=mix(1.,mix(.68,1.18,smoothstep(.1,.8,O[i].z)),uDet*smoothstep(60.,12.,dv));
           if(i==0)a*=mix(vec3(1.7,1.75,1.25),vec3(2.9,2.3,1.5),smoothstep(.3,.65,big+(gr-.5)*.12))*(.8+.45*mid);
-          else if(i==1)a=mix(vec3(dot(a,vec3(.3,.6,.1))),a,.68)*vec3(1.42,1.4,1.36)*(.75+.45*mid);else if(i==4){float lf=dot(a,vec3(.3,.6,.1)),mg=smoothstep(.47,.6,mid*.62+big*.38+(O[i].z-.5)*.16);a=mix(mix(vec3(lf),a,.72)*1.32,mix(vec3(.018,.03,.007),vec3(.125,.165,.038),smoothstep(.004,.075,lf+(O[i].z-.5)*.05)),mg*.8);}else if(i==3)a*=.95;}
+          else if(i==1)a=mix(vec3(dot(a,vec3(.3,.6,.1))),a,.68)*vec3(1.42,1.4,1.36)*(.75+.45*mid),a=mix(a,vec3(.30,.285,.275)*(.7+.6*O[i].z),.42*sn);else if(i==4){float lf=dot(a,vec3(.3,.6,.1)),mg=smoothstep(.47,.6,mid*.62+big*.38+(O[i].z-.5)*.16);a=mix(mix(vec3(lf),a,.72)*1.32,mix(vec3(.018,.03,.007),vec3(.125,.165,.038),smoothstep(.004,.075,lf+(O[i].z-.5)*.05)),mg*.8);}else if(i==3)a*=.95;else if(i==5&&tri>.01){a*=mix(vec3(1.),vec3(.61,.59,.60)*(.82+.4*mid),tri);}}
         c+=a*q;rug+=O[i].y*q;ao+=O[i].x*q;}
       float molh=smoothstep(.95,-.1,vW.y+(mid-.5)*.4);c*=mix(1.,.42,molh);rug=mix(rug,.32,molh*.8);float poca=uMolha*(1.-sn)*smoothstep(.75,.95,gw.y),lama=smoothstep(.337,.314,mid-(O[1].z-.5)*.05)*smoothstep(.35,.7,w[1]/soma)*smoothstep(.96,.99,gw.y)*(1.-sn)*(1.-molh)*.95; // poças que nunca secam na terra batida
       c*=mix(1.,.6,uMolha*(1.-sn)*(1.-molh));rug=mix(rug,mix(.62,.12,smoothstep(.5,.34,mid)*w[1]/soma),poca);nn*=mix(1.,.45,poca*smoothstep(.5,.34,mid)*w[1]/soma);c=mix(c,mix(c*.3,vec3(.04,.031,.022),.7),lama);rug=mix(rug*.92,.09,lama);nn*=1.-.93*lama;
@@ -101,6 +102,6 @@ export function materialSolo(c, I) {
           float veio=smoothstep(.35,.62,texture2D(tR,vec2((vW.x+vW.z)*.006,vW.y*.075+a0*.35)).r);c*=mix(1.,mix(.62,1.22,veio)*mix(.8,1.15,smoothstep(.35,.6,b0)),lg*pe);
           c*=mix(vec3(1.),mix(vec3(.72,.78,.7),vec3(1.22,1.14,.92),smoothstep(.36,.58,b0*.6+a0*.4)),lg*(w[0]+w[4])/soma);}}
       diffuseColor.rgb=c;vec3 Nw=normalize(gw+nn*mix(1.,.6,longe));`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rug,.08,1.);').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(Nw,0.)).xyz);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor=mix(material.specularColor,vec3(.2),max(lama,poca*smoothstep(.5,.34,mid)*w[1]/soma));').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=1.+2.1*smoothstep(.15,.9,copa);{vec3 b=reflectedLight.directSpecular;reflectedLight.directSpecular=b*mix(1.,.35,lama)/(1.+max(b.r,max(b.g,b.b))*mix(1.1,.55,lama));}');
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(rug,.08,1.);').replace('#include <normal_fragment_maps>', 'normal=normalize((viewMatrix*vec4(Nw,0.)).xyz);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\nmaterial.specularColor=mix(material.specularColor,vec3(.2),max(lama,poca*smoothstep(.5,.34,mid)*w[1]/soma));').replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.indirectDiffuse*=1.+2.1*smoothstep(.15,.9,copa)*(1.-.75*sn);{vec3 b=reflectedLight.directSpecular;b*=1.-.985*min(uChuva*1.8,1.)*smoothstep(.07,.18,b.b/max(b.r,.001)); /* céu fechado: o sol não brilha no molhado, o fogo sim */ reflectedLight.directSpecular=b*mix(1.,.35,lama)/(1.+max(b.r,max(b.g,b.b))*mix(1.1,.55,lama));}');
   });
 }

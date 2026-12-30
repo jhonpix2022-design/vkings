@@ -103,7 +103,7 @@ export class Bandidos {
   perdeu() { this.cena = null; this.b.alvo = null; this.G.hud.toast('O rastro sumiu', 'O cartaz continua no portão', 4); this.M.keep(); }
   limpar() { const c = this.cena; this.cena = null; if (!c) return; for (const e of c.L) if (e.alive && !e.gone && !e.rendido) this.tirar(e); this.G.enemies = this.G.enemies.filter((e) => !e.gone); }
   montar(a) {
-    const { G } = this, q = PROCURADOS[a.i], sis = G.elenco?.sis; if (!this.M.fab || !G.lacos.pronto(q.id)) return; const e = this.novo(sis?.corpoDe(q.id) ? q.id : null, 'warrior', a.x, a.z, 'cartaz', false); e.procurado = q; e.nomeP = q.nome; e.max = e.hp = Math.round(e.K.hp * 2.1); e.raio = 60; const L = [e], n = 2 + ((G.bandoVivo?.length || 0) > 1 ? 1 : 0); this.cena = { a, q, L, alvo: e };
+    const { G } = this, q = PROCURADOS[a.i], sis = G.elenco?.sis; if (!this.M.fab || !G.lacos.pronto(q.id)) return; const e = this.novo(sis?.corpoDe(q.id) ? q.id : null, 'warrior', a.x, a.z, 'cartaz', false); e.procurado = q; e.nomeP = q.nome; e.max = e.hp = Math.round(e.max * 2.5); e.forca *= 1.25; e.raio = 60; const L = [e], n = 2 + ((G.bandoVivo?.length || 0) > 1 ? 1 : 0); this.cena = { a, q, L, alvo: e };
     for (let i = 0; i < n; i++) for (let k = 0; k < 30; k++) { const w = R() * 6.28, d = rr(2.5, 6), x = a.x + Math.sin(w) * d, z = a.z + Math.cos(w) * d, h = heightAt(x, z); if (h < 0.8 || blocked(x, h + 1, z) || L.some((o) => dist(o.pos, { x, z }) < 1.5)) continue; L.push(this.novo(null, 'minion', x, z, 'cartaz', false)); break; }
   }
   pegou(e, vivo) { // morto ou entregue: o prêmio espera no quadro; vivo, o guarda paga na hora

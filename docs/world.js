@@ -108,7 +108,7 @@ export const U = {
   uTime: { value: 0 }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() },
   uGlow: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uNight: { value: 0 }, uAurora: { value: 0 },
   uPlayer: { value: new THREE.Vector3() }, uMap: { value: null }, uFogD: { value: 0.005 }, uDet: { value: 1 },
-  uOrg: { value: new THREE.Vector2() }, uVerde: { value: new THREE.Vector4(1, 1, 1, 24) }, uMar: { value: 0.75 }, uGelo: { value: 0 }, uTempo: { value: 0 }, uMolha: { value: 0 },
+  uOrg: { value: new THREE.Vector2() }, uVerde: { value: new THREE.Vector4(1, 1, 1, 24) }, uMar: { value: 0.75 }, uGelo: { value: 0 }, uTempo: { value: 0 }, uManha: { value: 0 }, uVao: { value: 0 }, uMolha: { value: 0 },
   uBravo: { value: 0 }, uChuva: { value: 0 }, uOnd: { value: null }, uEsp: { value: null }, // ondulação de tempestade, chuva na água, texturas da água
   uLuz: { value: Array.from({ length: 6 }, () => new THREE.Vector4()) }, uNau: { value: Array.from({ length: 4 }, () => new THREE.Matrix4()) }, uNauD: { value: Array.from({ length: 4 }, () => new THREE.Vector4()) }, // chamas que brilham na água; cascos perto da câmera
 };
@@ -175,7 +175,7 @@ function terrain(cen, I0) { const { H, x: X0, z: Z0 } = I0; // 25 blocos: só os
   }
   for (let bj = 0; bj < 5; bj++) for (let bi = 0; bi < 5; bi++) {
     const P = [], K = [], I = []; for (let j = 0; j <= Q; j++) for (let i = 0; i <= Q; i++) { const p = ((bj * Q + j) * V1 + bi * Q + i) * 3; P.push(pos[p], pos[p + 1], pos[p + 2]); K.push(nor[p], nor[p + 1], nor[p + 2]); if (i < Q && j < Q) { const a = j * (Q + 1) + i, b = a + Q + 1; I.push(a, b, a + 1, b, b + 1, a + 1); } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); const k = new THREE.Mesh(g, m); k.receiveShadow = k.castShadow = true; G.add(k);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(K, 3)); g.setIndex(I); const k = new THREE.Mesh(g, m); k.receiveShadow = k.castShadow = true; k.renderOrder = 0.5; G.add(k); // o chão vem depois das casas e árvores: o que elas tapam não é pintado à toa
   }
   return G;
 }
@@ -184,7 +184,7 @@ function terrain(cen, I0) { const { H, x: X0, z: Z0 } = I0; // 25 blocos: só os
 function sky() {
   const m = new THREE.ShaderMaterial({
     uniforms: U, side: THREE.BackSide, depthWrite: false, fog: false,
-    vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    vertexShader: 'varying vec3 vD;void main(){vD=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);gl_Position.z=gl_Position.w*.999999;}',
     fragmentShader: `varying vec3 vD;uniform float uTime,uNight,uAurora,uTempo;uniform vec3 uSunCol;${NOISE}${SKYFN}
     void main(){vec3 d=normalize(vD);vec3 c=skyBase(d);float s=max(dot(d,uSun),0.);
       c+=uSunCol*(smoothstep(.9993,.9997,s)*mix(9.,2.2,uNight)+pow(s,700.)*.7)*smoothstep(.5,.1,uTempo);
@@ -205,7 +205,7 @@ function sky() {
       }
       gl_FragColor=vec4(c,1.);}`,
   });
-  const s = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), m); s.frustumCulled = false; s.renderOrder = -2; return s;
+  const s = new THREE.Mesh(new THREE.SphereGeometry(900, 32, 20), m); s.frustumCulled = false; s.renderOrder = 0.6; return s; // por último, colado no fundo: só pinta onde se vê céu
 }
 function sea() {
   U.uOnd.value = encrespado(); U.uEsp.value = rendada();
@@ -439,5 +439,5 @@ export function setTime(t, sun, hemi, scene) {
   U.uSun.value.lerpVectors(a.sun, b.sun, f).normalize(); U.uZen.value.lerpColors(a.zen, b.zen, f); U.uHor.value.lerpColors(a.hor, b.hor, f); U.uGlow.value.lerpColors(a.glow, b.glow, f);
   sun.color.lerpColors(a.sc, b.sc, f); sun.intensity = m('si') * (i === 2 ? 1 - Math.sin(f * Math.PI) * 0.6 : 1); U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity / 3.2);
   hemi.color.lerpColors(a.hs, b.hs, f); hemi.groundColor.lerpColors(a.hg, b.hg, f); hemi.intensity = m('hi'); if (scene.environmentIntensity !== undefined) scene.environmentIntensity = 1;
-  U.uNight.value = m('night'); U.uAurora.value = m('au'); U.uFogD.value = scene.fog.density = m('fog') * ar.nevoa; scene.fog.color.copy(U.uHor.value);
+  U.uManha.value = 1 - smooth(0.3, 1, t); U.uNight.value = m('night'); U.uAurora.value = m('au'); U.uFogD.value = scene.fog.density = m('fog') * ar.nevoa; scene.fog.color.copy(U.uHor.value);
 }

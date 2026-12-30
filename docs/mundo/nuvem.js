@@ -16,7 +16,8 @@ export class Nuvem {
     } catch (e) { console.warn('Nuvem:', e?.code || e); if (this.vezes >= 5 || !['unavailable', 'resource_exhausted'].includes(e?.code)) return this.mudar('nao'); this.vezes = (this.vezes || 0) + 1; this.mudar('fora'); setTimeout(() => this.ligar(), 4000 * this.vezes); }
   }
   // ---------- no site próprio: estado 'porta' = servidor achado, ninguém entrou ----------
-  async ligarSite() { const s = this.site ||= await site(); if (!s) return this.mudar('nao'); this.col = s.col; if (!s.uid) return this.mudar('porta'); try { await this.puxar(); } catch (e) { if (e?.code === 'entre') { s.uid = null; return this.mudar('porta'); } this.mudar('fora'); setTimeout(() => { if (!this.uid && s.uid) this.ligarSite(); }, 6000); } }
+  async ligarSite() { const s = this.site ||= await site(); if (!s) { this.mudar('nao'); if (s === undefined) setTimeout(() => this.ligarSite(), 60000); return; } // fora do ar: joga sem conta e procura de novo daqui a pouco
+    this.col = s.col; if (!s.uid) return this.mudar('porta'); try { await this.puxar(); } catch (e) { if (e?.code === 'entre') { s.uid = null; return this.mudar('porta'); } this.mudar('fora'); setTimeout(() => { if (!this.uid && s.uid) this.ligarSite(); }, 6000); } }
   async puxar() { const l = await this.lista(); this.uid = this.site.uid; this.C.chegou(l); this.mudar('ligada'); this.agora(); }
   async sairSite() { await this.fila; this.uid = null; await this.site.sair(); this.mudar('porta'); }
   // lê tudo; só vale a resposta confirmada pelo servidor, nunca uma cópia guardada

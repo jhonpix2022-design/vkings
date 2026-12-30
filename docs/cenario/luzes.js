@@ -6,12 +6,20 @@ import { ILHAS, HALF, CELL, N, U, tune, soloAt } from '../world.js';
 import { mover } from './formas.js'; import { simples, texturas, acender } from './burgo.js';
 const V1 = N + 1, PI = Math.PI, half = THREE.DataUtils.toHalfFloat;
 
+const c0 = (v) => (v + HALF) / CELL, lim = (v) => Math.min(N, Math.max(0, v)), soma = new Map(), vivos = new Map(); // soma: luz acumulada em cada ilha; vivos: o que cada fogo já pôs nela
+const lote = (f) => { if (f.lava || f.nau) return null; const I = ILHAS.find((q) => Math.abs(f.x - q.x) <= HALF && Math.abs(f.z - q.z) <= HALF); if (!I) return null; const fraco = f.torch && f.s && f.s < 0.2; return { I, x: f.x - I.x, z: f.z - I.z, r: f.r || (f.big ? 17 : f.torch ? (fraco ? 6 : 10.5) : 12), q: f.q || (f.big ? 1.5 : fraco ? 0.55 : 1), k: 0 }; };
+function carimbar(e, k) { // soma (ou tira, com k negativo) a luz de um fogo; devolve o trecho mexido
+  let A = soma.get(e.I); if (!A) soma.set(e.I, A = new Float32Array(V1 * V1)); const { x, z, r } = e, i0 = lim(Math.ceil(c0(x - r))), i1 = lim(Math.floor(c0(x + r))), j0 = lim(Math.ceil(c0(z - r))), j1 = lim(Math.floor(c0(z + r))); e.k += k;
+  for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const d = Math.hypot(i * CELL - HALF - x, j * CELL - HALF - z) / r; if (d < 1) A[j * V1 + i] += k * e.q * (1 - d * d) ** 2 / (1 + d * d * 5); } return [i0, i1, j0, j1];
+}
+const gravar = (I, [i0, i1, j0, j1]) => { const A = soma.get(I); for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) I.tex[(j * V1 + i) * 4 + 3] = half(Math.min(1.15, Math.max(0, A[j * V1 + i]) * 0.9)); I.mapa.needsUpdate = true; };
 export function banhar(fogos) { // fogos parados: { x, z, big, torch, s } ou { x, z, r, q } para as janelas
-  for (const I of ILHAS) { const A = new Float32Array(V1 * V1); let tem = false;
-    for (const f of fogos) { const x = f.x - I.x, z = f.z - I.z; if (Math.abs(x) > HALF || Math.abs(z) > HALF || f.lava) continue; tem = true;
-      const fraco = f.torch && f.s && f.s < 0.2, r = f.r || (f.big ? 17 : f.torch ? (fraco ? 6 : 10.5) : 12), q = f.q || (f.big ? 1.5 : fraco ? 0.55 : 1), c = (v) => (v + HALF) / CELL, n = (v) => Math.min(N, Math.max(0, v));
-      for (let j = n(Math.ceil(c(z - r))); j <= n(Math.floor(c(z + r))); j++) for (let i = n(Math.ceil(c(x - r))); i <= n(Math.floor(c(x + r))); i++) { const d = Math.hypot(i * CELL - HALF - x, j * CELL - HALF - z) / r; if (d < 1) A[j * V1 + i] += q * (1 - d * d) ** 2 / (1 + d * d * 5); } }
-    if (!tem) continue; for (let p = 0; p < V1 * V1; p++) I.tex[p * 4 + 3] = half(Math.min(1.15, A[p] * 0.9)); I.mapa.needsUpdate = true; }
+  soma.clear(); vivos.clear(); for (const f of fogos) { const e = lote(f); if (e) { carimbar(e, 1); if (!f.r) vivos.set(f, e); } } for (const I of soma.keys()) gravar(I, [0, N, 0, N]);
+}
+let vez = 0; function acompanhar(fogos) { // piras acesas, obras do jogador e casas em chamas também iluminam o chão; a luz cresce e some em meio segundo
+  const t = performance.now(); if (t < vez) return; vez = t + 110; fogos = fogos(); const mexe = new Map(); let n = 0; const muda = (e, k) => { const c = carimbar(e, k), m = mexe.get(e.I); mexe.set(e.I, m ? [Math.min(m[0], c[0]), Math.max(m[1], c[1]), Math.min(m[2], c[2]), Math.max(m[3], c[3])] : c); };
+  for (const f of fogos) { if (!f.lit || f.nau || f.lava) continue; let e = vivos.get(f); if (!e) { e = lote(f); if (!e) continue; vivos.set(f, e); } n++; e.v = vez; if (e.k < 0.99) muda(e, Math.min(0.25, 1 - e.k)); }
+  if (n < vivos.size) for (const [f, e] of vivos) if (e.v !== vez) { muda(e, -Math.min(0.25, e.k)); if (e.k < 0.01) vivos.delete(f); } for (const [I, c] of mexe) gravar(I, c);
 }
 // trecho do pós-processo: c é a cor já desenhada, m o ponto no mundo. Multiplicar a cor mantém textura e sombra de contato
 export const BANHO = `if(uNoite>.03){vec4 Lz=land(m.xz);if(Lz.a>.004){float hz=m.y-Lz.r-3.;float kz=Lz.a*smoothstep(.03,.8,uNoite)/(1.+max(hz,0.)*max(hz,0.)*.22)*(1.+.07*sin(uTime*9.+m.x*.6)+.05*sin(uTime*17.3+m.z*.8));
@@ -39,5 +47,5 @@ export function iluminar(G) { // chamado na tela de carregamento, com as casas j
     for (const [m, v] of l) for (const [x, y, z, ry, w, h] of v) { M.compose(P.set(x, y, z), Q.setFromAxisAngle(Y, ry), E.set(w, h, 1)).premultiply(m); A.setMatrixAt(i, M); B.setMatrixAt(i, M); const t = Math.abs(Math.sin(i * 12.9898 + R.x) * 43758.5453) % 1, acesa = t > 0.22 ? 0.75 + t * 0.6 : 0.05; B.setColorAt(i, cor.setRGB(acesa, (t * 7) % 1, 0)); i++; // algumas ficam apagadas: já dormiram
       if (acesa > 0.5 && y < 3) { P.set(x + Math.sin(ry) * 1.3, 0, z + Math.cos(ry) * 1.3).applyMatrix4(m); poças.push({ x: P.x, z: P.z, r: 4.2, q: 0.42 }); } }
     A.computeBoundingSphere(); B.computeBoundingSphere(); scene.add(g); lotes.push({ g, x: C.V.x, z: C.V.z }); }
-  const banho = () => banhar([...W.fires.filter((f) => f.lit && !f.nau), ...poças]); banho(); const q0 = W.quadro; W.quadro = (p, f) => { q0(p, f); acender(cen); for (const l of lotes) l.g.visible = Math.hypot(p.x - l.x, p.z - l.z) < LADO; }; return banho;
+  const banho = () => banhar([...W.fires.filter((f) => f.lit && !f.nau), ...poças]); banho(); const claro = new WeakMap(), acesos = () => { const l = [...W.fires]; for (const v of G.construcao?.vivas.values() || []) if (v.porta) { let f = claro.get(v); if (!f) claro.set(v, f = { ...v.porta, r: 6.5, q: 0.95, lit: true }); l.push(f); } return l; }; /* a casa que o jogador ergueu derrama luz pela porta e pela janela, como as outras */ const q0 = W.quadro; W.quadro = (p, f) => { q0(p, f); acender(cen); acompanhar(acesos); for (const l of lotes) l.g.visible = Math.hypot(p.x - l.x, p.z - l.z) < LADO; }; return banho;
 }

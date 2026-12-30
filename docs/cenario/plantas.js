@@ -108,23 +108,24 @@ export function capim(cen, qtd) {
   const o = new Float32Array(n * 4); for (let i = 0; i < n * 4; i++) o[i] = Math.random() * (i % 4 < 2 ? R : 1); g.setAttribute('aO', new THREE.InstancedBufferAttribute(o, 4)); g.instanceCount = n;
   const t = cen.tex.capim, m = tune(new THREE.MeshLambertMaterial({ map: t?.cor || null, color: t?.cor ? '#fff' : '#5a6b2e', side: THREE.DoubleSide, alphaTest: 0.34 }), 'capim', (s) => {
     s.uniforms.uMap = U.uMap; s.uniforms.uOrg = U.uOrg; s.uniforms.uVerde = U.uVerde; s.uniforms.uPlayer = U.uPlayer;
-    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO;uniform vec4 uVerde;uniform float uTime;uniform vec3 uPlayer;varying vec3 vC;varying vec2 vG;${NOISE}${MAPFN}`)
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>\nattribute vec4 aO;uniform vec4 uVerde;uniform float uTime;uniform vec3 uPlayer;varying vec3 vC,vB;varying vec2 vG;${NOISE}${MAPFN}`)
       .replace('#include <begin_vertex>', `
-      vec2 w=uPlayer.xz+mod(aO.xy-uPlayer.xz,${R}.)-${R / 2}.;float dp=distance(w,uPlayer.xz);vec3 transformed=vec3(w.x,-60.,w.y);vC=vec3(1.);vG=vec2(0.);
+      vec2 w=uPlayer.xz+mod(aO.xy-uPlayer.xz,${R}.)-${R / 2}.;float dp=distance(w,uPlayer.xz);vec3 transformed=vec3(w.x,-60.,w.y);vC=vec3(1.);vB=vec3(0.);vG=vec2(0.);
       if(dp<${R / 2}.){
       vec4 L=land(w);float hx=land(w+vec2(1,0)).r-L.r,hz=land(w+vec2(0,1)).r-L.r,cl=fb(w*.22),tp=vn(w*.35+40.);
       float sc=smoothstep(.5,.16,L.g+aO.z*.12)*smoothstep(1.9,3.,L.r+cl)*smoothstep(uVerde.w*1.25,uVerde.w,L.r)*smoothstep(.8,.5,length(vec2(hx,hz)))*smoothstep(${R / 2}.,${R / 2 - 12}.,dp);
       float copa=smoothstep(.2,.7,L.b);float fet=step(.35,copa)*step(aO.z,.16);sc*=mix(1.,step(aO.z,.4),copa);
       float cel=fet>.5?3.:tp>.7?2.:cl+aO.z*.25>.56?0.:1.;
-      float ht=(cel==1.?.55:cel==0.?.78:cel==2.?.82:.7)*(.6+.6*aO.z)*(.65+.6*cl)*sc,lg=(cel==3.?.62:.5)*(.75+.5*aO.w)*sqrt(sc);
+      float ht=(cel==1.?.68:cel==0.?.8:cel==2.?.84:.72)*(.72+.48*aO.z)*(.72+.5*cl)*sqrt(sc)*smoothstep(.1,.55,sc),lg=(cel==3.?.62:.5)*(.75+.5*aO.w)*sqrt(sc);lg=min(lg,ht*1.05);vB=vec3(position.xy,aO.w); // tufo pequeno é pequeno por inteiro: não vira tira deitada no chão
       float an=aO.w*6.283+position.z*1.571;vec2 dir=vec2(cos(an),sin(an));float t=position.y;
       float wind=(fb(w*.09+uTime*.35)-.4)*1.1+.09*sin(uTime*2.7+aO.z*20.);vec2 push=(w-uPlayer.xz)/max(dp,.05)*smoothstep(1.2,.25,dp)*.7;
       transformed=vec3(w.x+dir.x*position.x*lg,L.r-.05+t*ht+dot(dir,vec2(hx,hz))*position.x*lg,w.y+dir.y*position.x*lg);transformed.xz+=(vec2(.8,.45)*wind+push)*ht*t*t;transformed.y-=ht*t*smoothstep(1.2,.2,dp)*.45;if(sc<.03)transformed.y=-60.;
       vec2 cq=vec2(mod(cel,2.),floor(cel*.5));vG=(cq+vec2(position.x*.49+.5,1.-t*.985))*.5;
       float big=fb(w*.035);vC=mix(vec3(1.2,1.34,.98),vec3(1.7,1.62,1.08),smoothstep(.3,.65,big+aO.z*.12-.06))*(.5+.65*t)*(.85+.3*aO.w)*mix(vec3(1.),vec3(.98,1.4,.92),L.b)*mix(vec3(.86,.93,.78),vec3(1.),t)*uVerde.rgb;}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC;varying vec2 vG;').replace('#include <map_fragment>', `
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC,vB;varying vec2 vG;').replace('#include <map_fragment>', `
       #ifdef USE_MAP
       diffuseColor=texture2D(map,vG);vec2 tx=vG*1024.;float md=.5*log2(max(dot(dFdx(tx),dFdx(tx)),dot(dFdy(tx),dFdy(tx))));diffuseColor.a*=1.+max(0.,md)*.3;
+      float fx=vB.x*(7.-1.6*vB.y)+vB.z*9.,fl=floor(fx);if(vB.y<.03+.13*fract(sin(fl*7.3+vB.z*23.)*917.3)||vB.y>1.2-1.05*vB.x*vB.x+.3*(fract(sin(fl*12.9+vB.z*40.)*437.5)-.5)-abs(fx-fl-.5)*.7*vB.x*vB.x)discard; // as pontas do tufo abrem em folhas, sem corte reto, e o pé é desigual
       #endif
       `).replace('#include <color_fragment>', 'diffuseColor.rgb*=vC;').replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;');
   });

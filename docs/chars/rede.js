@@ -2,7 +2,14 @@
 // Recebe { lista } (endereços completos, na ordem) ou { ja } (este passa na frente). Devolve { lista }, { u, b } ou { u, erro }.
 const fila = [], cedo = (u) => /\/cenario\//.test(u); let ativos = 0, solo = 0; // o cenário vem primeiro e sozinho: sem ele o mundo não começa a ser montado; o resto desce durante a montagem
 const girar = () => { while (ativos < 4 && fila.length && (cedo(fila[0]) || !solo)) { const u = fila.shift(), c = cedo(u); ativos++; solo += c; um(u).finally(() => { ativos--; solo -= c; girar(); }); } };
-async function pegar(u) { const r = await fetch(u, { priority: 'low' }); if (!r.ok) throw r.status; return r.arrayBuffer(); }
+const PARADO = 20000; // tanto tempo sem chegar nada: a ligação travou, começa de novo
+async function pegar(u, vez = 0) {
+  const c = new AbortController(); let t = 0; const vivo = () => { clearTimeout(t); t = setTimeout(() => c.abort(), PARADO); }; vivo();
+  try {
+    const r = await fetch(u, { priority: 'low', signal: c.signal }); if (!r.ok) throw Object.assign(new Error(r.status), { fixo: r.status < 500 && r.status !== 408 && r.status !== 429 }); const l = r.body.getReader(), L = [], tot = +r.headers.get('content-length') || 0; let n = 0, dito = 0;
+    for (;;) { const { done, value } = await l.read(); if (done) break; vivo(); L.push(value); n += value.length; if (performance.now() - dito > 250) { dito = performance.now(); postMessage({ anda: u.replace(/\.gz$/, ''), n, tot }); } } const b = new Uint8Array(n); let i = 0; for (const x of L) { b.set(x, i); i += x.length; } return b.buffer;
+  } catch (e) { if (e.fixo || vez > 2) throw e; await new Promise((ok) => setTimeout(ok, 800 * 2 ** vez)); return pegar(u, vez + 1); } finally { clearTimeout(t); }
+}
 async function aberto(u) { const b = await pegar(u), m = new Uint8Array(b, 0, 2); return m[0] === 31 && m[1] === 139 ? new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer() : b; } // cópia comprimida (.gz): os mesmos bytes, metade do caminho; há servidor que já entrega aberta
 async function um(url) {
   const u = url.replace(/\.gz$/, '');

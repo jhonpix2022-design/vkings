@@ -19,6 +19,9 @@ export const difuso = (s) => { s.fragmentShader = '#define IBL_DIFUSO\n' + troca
 // profundidade do relevo em metros, brilho (menor = mais polido) e quanto a mancha larga quebra a repetição
 export const RELEVO = { cantaria: [0.034, 0.62, 0.35], calcada: [0.042, 0.5, 0.35], reboco: [0.006, 0.8, 0.3], tabua: [0.012, 0.6, 0.5], telha: [0.022, 0.64, 0.5], palha: [0.03, 0.88, 0.45], casca: [0.03, 0.85, 0.4], betula: [0.008, 0.72, 0.35], pano: [0.003, 0.86, 0.25] };
 const LISO = [0, 0.9, 0];
+// (mesas e bancos ficam inteiros) letreiro, barraca, viga ou beiral entre a câmera e o herói se abre em pontos, como já fazem os ramos. uVao: folga até a parede mais próxima (0 = nada some, a câmera já cuida das paredes)
+export const ABRE = '\n#ifdef USE_FOG\nif(uVao>0.){vec3 pj=uPlayer+vec3(0.,1.1,0.)-cameraPosition;float kj=dot(vFogW,pj)/max(dot(pj,pj),.01);if(kj>0.&&kj<.9&&vFogW.y+cameraPosition.y>uPlayer.y+1.3){float nj=fract(52.98*fract(dot(floor(gl_FragCoord.xy),vec2(.0671,.00584))));if(length(vFogW-pj*kj)<(.55+.35*nj)*min(1.,uVao*1.7)+uVao*(1.-kj)*(1.+.4*nj))discard;}}\n#endif\n';
+export const abrir = (s, U) => { if (s.fragmentShader.includes('uniform vec3 uPlayer')) return; /* tronco e ramo já se abrem por conta própria */ s.uniforms.uVao = U.uVao; s.uniforms.uPlayer = U.uPlayer; s.fragmentShader = troca(troca(s.fragmentShader, '#include <common>', '#include <common>\nuniform float uVao;uniform vec3 uPlayer;'), '#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>' + ABRE); };
 export function realcar(s, nome, U) {
   const [h, b, m] = RELEVO[nome] || LISO; s.uniforms.uRel = { value: new THREE.Vector3(h, b, m) }; s.uniforms.uDet = U.uDet; s.uniforms.uMolha = U.uMolha; let f = s.fragmentShader;
   f = troca(f, '#include <common>', '#include <common>\nuniform vec3 uRel;uniform float uDet,uMolha;\nfloat hP(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}float graoP(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hP(i),hP(i+vec2(1,0)),f.x),mix(hP(i+vec2(0,1)),hP(i+vec2(1,1)),f.x),f.y);}');
@@ -62,7 +65,7 @@ export function realcar(s, nome, U) {
   #else
   vec3 mapN=texture2D(normalMap,vNormalMapUv).xyz*2.-1.;
   #endif`));
-  s.fragmentShader = espelho(f);
+  s.fragmentShader = espelho(f); abrir(s, U);
 }
 // o quanto o piso espelha viaja no canal alfa (que ninguém usa em superfície opaca) e o pós-processo desenha ali o que está à volta
 export const espelho = (f) => troca(f, '#include <opaque_fragment>', '#include <opaque_fragment>\n#ifdef OPAQUE\ngl_FragColor.a=1.-.93*(1.-smoothstep(.1,.46,material.roughness));\n#endif');

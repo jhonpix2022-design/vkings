@@ -24,7 +24,7 @@ export class Noite {
   }
   bandidos(p) {
     const { G } = this, n = (this.touch ? 2 : 2 + (R() < 0.5 ? 1 : 0)) + Math.min(1, this.forca()), L = []; for (let i = 0; i < n; i++) { const q = this.lugar(p, 6.5, 12, L); if (q) L.push(q); } if (!L.length) return false; G.audio.noise?.(1500, 500, 0.5, 0.35); G.hud.nota('Galhos estalam perto de você', false);
-    L.forEach((q, i) => { const g = etiquetaMorto(), k = i === 0 && (this.forca() || R() < 0.25) ? 'warrior' : 'minion', e = new Draugr(fora(G, k, g), G, k, q.x, q.z, 'noite', true); e.gid = g; G.enemies.push(e); this.L.push(e); setTimeout(() => { if (e.alive && !e.gone && e.state === 'buried') e.rise(); }, 700 + i * 650); }); return true;
+    L.forEach((q, i) => { const g = etiquetaMorto(), k = i === 0 && (this.forca() || G.save.lit?.length || R() < 0.25) ? 'warrior' : 'minion', e = new Draugr(fora(G, k, g), G, k, q.x, q.z, 'noite', true); e.gid = g; if (L.length === 2 && G.save.lit?.length) e.pesar(1.25); /* em dupla, dois dos bons */ G.enemies.push(e); this.L.push(e); setTimeout(() => { if (e.alive && !e.gone && e.state === 'buried') e.rise(); }, 700 + i * 650); }); return true;
   }
   salteadores(p) {
     const { G } = this, L = G.lacos, ids = LADROES.slice(0, this.touch ? 2 : 3); if (!L.pronto(...ids.map((x) => x[0]))) return false; const l = L.bando(ids, 'rua', p, 13, 19); if (!l.length) return false; G.hud.toast('Emboscada!', 'Salteadores esperavam no escuro', 3); G.hud.legenda('Salteador', sort(['Bolsa no chão e mãos onde eu veja!', 'Bonita noite para andar sem ninguém por perto.', 'Você ouviu lobos? Eram nós.']), 3.5); return true;

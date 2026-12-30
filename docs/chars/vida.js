@@ -1,13 +1,13 @@
 // Rosto e olhar: boca que fala, piscadas, humor e cabeça que acompanha alguém. Roda por cima de qualquer animação.
-import * as THREE from 'three'; import { previa } from './previa.js';
+import * as THREE from 'three'; import { previa, baixar } from './previa.js';
 
 const NP = 4, REG = 6 + NP * 3, CEL = 0.006; // boca, piscar, sorriso, testa
 const casa = (x, y, z) => ((x + 65536) * 131072 + y + 65536) * 131072 + z + 65536; // número no lugar de texto: a busca do rosto fica várias vezes mais rápida
 let rostos = null, pronto = null; const geos = new WeakMap();
-export function carregarRostos(at) { return pronto ||= (async () => { try { const u = at.base + 'rostos.bin', busca = async () => { const r = await fetch(u); if (!r.ok) throw 0; return r.arrayBuffer(); }, b = await (previa(u)?.catch(busca) || busca()), n = new DataView(b).getUint32(0, true); rostos = { ix: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), v: new DataView(b, 4 + n), g: new Map() }; } catch { console.warn('Sem personagens/pronto/rostos.bin: os rostos ficam parados.'); } })(); }
-function grade(nome) { // pontos do rosto numa grade, para achar o vizinho rápido
+export function carregarRostos(at) { return pronto ||= (async () => { try { const u = at.base + 'rostos.bin', busca = () => baixar(u), b = await (previa(u)?.catch(busca) || busca()), n = new DataView(b).getUint32(0, true); rostos = { ix: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), v: new DataView(b, 4 + n), g: new Map() }; } catch { console.warn('Sem personagens/pronto/rostos.bin: os rostos ficam parados.'); } })(); }
+function* grade(nome) { // pontos do rosto numa grade, para achar o vizinho rápido
   let g = rostos.g.get(nome); if (g) return g; const [ini, n] = rostos.ix[nome], P = new Float32Array(n * 3), D = new Float32Array(n * NP * 3), h = new Map(), v = rostos.v;
-  for (let i = 0; i < n; i++) { const o = (ini + i) * REG; for (let k = 0; k < 3; k++) P[i * 3 + k] = v.getInt16(o + k * 2, true) * 1e-5; for (let k = 0; k < NP * 3; k++) D[i * NP * 3 + k] = v.getInt8(o + 6 + k) / 5000; const c = casa(Math.floor(P[i * 3] / CEL), Math.floor(P[i * 3 + 1] / CEL), Math.floor(P[i * 3 + 2] / CEL)); (h.get(c) || h.set(c, []).get(c)).push(i); }
+  for (let i = 0; i < n; i++) { const o = (ini + i) * REG; for (let k = 0; k < 3; k++) P[i * 3 + k] = v.getInt16(o + k * 2, true) * 1e-5; for (let k = 0; k < NP * 3; k++) D[i * NP * 3 + k] = v.getInt8(o + 6 + k) / 5000; const c = casa(Math.floor(P[i * 3] / CEL), Math.floor(P[i * 3 + 1] / CEL), Math.floor(P[i * 3 + 2] / CEL)); (h.get(c) || h.set(c, []).get(c)).push(i); if (i % 400 === 399) yield; }
   rostos.g.set(nome, g = { n, P, D, h }); return g;
 }
 const fila = []; // rostos à espera: cada um é preparado em pedaços, sem segurar o quadro
@@ -16,9 +16,9 @@ function moldar(geo, inv, nome, pelo) { // geometria irmã com os alvos de expre
   const m = geos.get(geo) || geos.set(geo, new Map()).get(geo); if (m.has(nome)) return m.get(nome); m.set(nome, undefined); fila.push({ it: talhar(m, geo, inv, nome, pelo) });
 }
 function* talhar(m, geo, inv, nome, pelo) {
-  const nova = !rostos.g.has(nome), G = grade(nome); if (nova) yield; const a = geo.attributes.position, n = a.count, T = Array.from({ length: NP }, () => new Float32Array(n * 3)), v = new THREE.Vector3(), d = new THREE.Vector3(), volta = new THREE.Matrix3().setFromMatrix4(inv).invert(), { P, D } = G, Q = new Float64Array(4), K = new Int32Array(4), W = new Float64Array(4); let achou = 0, conta = 0;
+  const nova = !rostos.g.has(nome), G = yield* grade(nome); if (nova) yield; const a = geo.attributes.position, n = a.count, T = Array.from({ length: NP }, () => new Float32Array(n * 3)), v = new THREE.Vector3(), d = new THREE.Vector3(), volta = new THREE.Matrix3().setFromMatrix4(inv).invert(), { P, D } = G, Q = new Float64Array(4), K = new Int32Array(4), W = new Float64Array(4); let achou = 0, conta = 0;
   for (let i = 0; i < n; i++) {
-    if ((conta += pelo ? G.n / 5 : 60) > 60000) { conta = 0; yield; } v.fromBufferAttribute(a, i).applyMatrix4(inv); let c = 0;
+    if ((conta += pelo ? G.n / 5 : 60) > 15000) { conta = 0; yield; } v.fromBufferAttribute(a, i).applyMatrix4(inv); let c = 0;
     if (pelo) { Q.fill(Infinity); for (let k = 0; k < G.n; k += 5) { const x = P[k * 3] - v.x, y = P[k * 3 + 1] - v.y, z = P[k * 3 + 2] - v.z, q = x * x + y * y + z * z; if (q < Q[3]) { let e = 3; while (e > 0 && Q[e - 1] > q) { Q[e] = Q[e - 1]; K[e] = K[e - 1]; e--; } Q[e] = q; K[e] = k; if (c < 4) c++; } } }
     else { const cx = Math.floor(v.x / CEL), cy = Math.floor(v.y / CEL), cz = Math.floor(v.z / CEL); let md = 9e-6, mi = -1; for (let x = -1; x < 2; x++) for (let y = -1; y < 2; y++) for (let z = -1; z < 2; z++) { const l = G.h.get(casa(cx + x, cy + y, cz + z)); if (l) for (const k of l) { const q = (P[k * 3] - v.x) ** 2 + (P[k * 3 + 1] - v.y) ** 2 + (P[k * 3 + 2] - v.z) ** 2; if (q < md) { md = q; mi = k; } } } if (mi >= 0) { c = 1; Q[0] = 0; K[0] = mi; } }
     if (!c) continue; achou++; let s = 0; for (let e = 0; e < c; e++) s += W[e] = 1 / (Q[e] + 1e-6);

@@ -35,8 +35,8 @@ export class Clima {
     G.audio.tempo(a.chuva, Math.max(a.vento - 0.2, 0));
   }
   luz(sun, hemi, scene) { // depois da luz do dia: nuvens escurecem o sol e aproximam a névoa
-    const a = this.agora, n = a.nuvem, r = this.raio * this.raio; if (n < 0.004 && r < 0.004) return; const L = 0.3 * U.uHor.value.r + 0.59 * U.uHor.value.g + 0.11 * U.uHor.value.b; cinza.setRGB(L * 0.9, L * 0.96, L * 1.04).multiplyScalar(lerp(1, 0.62, n)); if (a.neve > 0.1) cinza.multiplyScalar(1 + a.neve * 0.45); if (a.cinza > 0.1) cinza.multiply(COR.setRGB(1.05, 0.93, 0.86)); U.uHor.value.lerp(cinza, n * 0.9); U.uZen.value.lerp(cinza, n * 0.88); U.uGlow.value.multiplyScalar(1 - n * 0.92);
-    sun.intensity *= 1 - n * 0.8; hemi.intensity *= 1 + n * 0.12; hemi.color.lerp(cinza.clone().multiplyScalar(1.5), n * 0.5); if (r > 0.004) { hemi.intensity += r * 5; U.uHor.value.addScalar(r * 0.35); U.uZen.value.addScalar(r * 0.3); }
+    const a = this.agora, n = a.nuvem, r = this.raio * this.raio; if (n < 0.004 && r < 0.004) return; const L = 0.3 * U.uHor.value.r + 0.59 * U.uHor.value.g + 0.11 * U.uHor.value.b; cinza.setRGB(L * 0.9, L * 0.96, L * 1.04).multiplyScalar(lerp(1, lerp(0.62, 1.05, U.uNight.value), n)); if (a.neve > 0.1) cinza.multiplyScalar(1 + a.neve * 0.45); if (a.cinza > 0.1) cinza.multiply(COR.setRGB(1.05, 0.93, 0.86)); U.uHor.value.lerp(cinza, n * 0.9); U.uZen.value.lerp(cinza, n * 0.88); U.uGlow.value.multiplyScalar(1 - n * 0.92);
+    sun.intensity *= (1 - n * 0.8) * (1 - a.chuva * 0.75 * (1 - U.uNight.value)); /* sob chuva o sol não risca clarão no barro molhado */ hemi.intensity *= 1 + n * (0.12 + 0.6 * U.uNight.value) + a.chuva * 0.2; hemi.color.lerp(cinza.clone().multiplyScalar(1.5), n * 0.5 * (1 - 0.7 * U.uNight.value)); if (r > 0.004) { hemi.intensity += r * 5; U.uHor.value.addScalar(r * 0.35); U.uZen.value.addScalar(r * 0.3); }
     U.uSunCol.value.copy(sun.color).multiplyScalar(sun.intensity / 3.2); U.uFogD.value = scene.fog.density *= a.nevoa; scene.fog.color.copy(U.uHor.value);
   }
 }

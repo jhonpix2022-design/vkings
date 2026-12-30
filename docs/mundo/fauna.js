@@ -2,15 +2,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as clonar } from 'three/addons/utils/SkeletonUtils.js';
-import { materialPelo } from './pelo.js';
+import { materialPelo } from './pelo.js'; import { comReserva } from '../chars/previa.js';
 import { ILHAS, soloAt, slopeAt, dirtAt, collide } from '../world.js'; import { contorno, muro } from './rodeio.js';
 const R = Math.random, ang = (d) => Math.atan2(Math.sin(d), Math.cos(d)), dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z), rr = (a, b) => a + R() * (b - a);
 // medo: a que distância nota o perigo; corre: m/s; bravo: ataca em vez de fugir
 export const ESPECIE = {
   cervo: { nome: 'Cervo', hp: 135, corre: 11, medo: 27, pele: 1, carne: 5, preco: 16, larg: 0.42, comp: 1.0, altura: [0.75, 1.75], peito: 1.15 },
   corca: { nome: 'Corça', hp: 85, corre: 11.8, medo: 29, pele: 1, carne: 3, preco: 10, larg: 0.36, comp: 0.85, altura: [0.6, 1.45], peito: 0.95 },
-  javali: { nome: 'Javali', hp: 230, corre: 8.8, medo: 13, pele: 1, carne: 4, preco: 34, larg: 0.4, comp: 0.8, altura: [0.1, 1], peito: 0.55, dano: 22, bravo: 10 },
-  lobo: { nome: 'Lobo', hp: 130, corre: 9.6, medo: 20, pele: 1, carne: 1, preco: 21, larg: 0.32, comp: 0.75, altura: [0.1, 1], peito: 0.62, dano: 14, bravo: 22, cacador: ['corca', 'lebre'] },
+  javali: { nome: 'Javali', hp: 230, corre: 8.8, medo: 13, pele: 1, carne: 4, preco: 34, larg: 0.4, comp: 0.8, altura: [0.1, 1], peito: 0.55, dano: 20, bravo: 10 },
+  lobo: { nome: 'Lobo', hp: 130, corre: 9.6, medo: 20, pele: 1, carne: 1, preco: 21, larg: 0.32, comp: 0.75, altura: [0.1, 1], peito: 0.62, dano: 14.5, bravo: 22, cacador: ['corca', 'lebre'] },
   raposa: { nome: 'Raposa', hp: 40, corre: 9.8, medo: 20, pele: 1, carne: 0, preco: 13, larg: 0.24, comp: 0.5, altura: [0, 0.62], peito: 0.34, cacador: ['lebre'] },
   urso: { nome: 'Urso', hp: 720, corre: 9.2, medo: 0, pele: 2, carne: 8, preco: 90, larg: 0.6, comp: 1.1, altura: [0.1, 1.45], peito: 0.85, dano: 36, bravo: 14 },
   lebre: { nome: 'Lebre', hp: 14, corre: 10, medo: 14, pele: 1, carne: 1, preco: 4, larg: 0.2, comp: 0.3, altura: [0, 0.42], peito: 0.18 },
@@ -70,7 +70,7 @@ export class Bicho {
     else if (this.estado === 'foge') { v = E.corre * (this.hp < this.max * 0.3 ? 0.66 : 1); vira = 4.5; if (this.esp === 'lebre') this.rumo += Math.sin(t * 5 + this.x0) * dt * 3; }
     else if (this.estado === 'ataca' || this.estado === 'cacando') {
       const a = this.alvo, p = a.pos || a, d = dist(this, p), al = E.comp + 0.62, bicho = a instanceof Bicho; vira = 6; const para = Math.atan2(p.x - pos.x, p.z - pos.z);
-      if (this.golpe) { this.rumo = t < this.golpe ? para : this.yaw; v = t < this.golpe ? 2.5 : 0; if (t > this.golpe && !this.bateu) { this.bateu = true; if (d < al + 0.6 && Math.abs(ang(para - this.yaw)) < 0.9) { if (bicho) a.hurt(E.dano || 30, false, this); else if (a === F.G.pl) { if (Math.abs(a.pos.y - pos.y) < 1.4 && !muro(pos, a.pos)) a.hurt(E.dano * (this.furia ? 1.25 : 1) * (this.carga ? 1.3 : 1), this, E.dano > 20 || this.carga); } else F.G.vila?.mordida?.(a, this); } } if (t > this.golpeFim) { this.golpe = 0; this.cd = t + rr(0.8, 1.9) * (this.furia ? 0.5 : 0.85); this.carga = false; this.lado = R() < 0.5 ? 1 : -1; } }
+      if (this.golpe) { this.rumo = t < this.golpe ? para : this.yaw; v = t < this.golpe ? 2.5 : 0; if (t > this.golpe && !this.bateu) { this.bateu = true; if (d < al + 0.6 && Math.abs(ang(para - this.yaw)) < 0.9) { if (bicho) a.hurt(E.dano || 30, false, this); else if (a === F.G.pl) { if (Math.abs(a.pos.y - pos.y) < 1.4 && !muro(pos, a.pos)) a.hurt(E.dano * (this.furia ? 1.25 : 1) * (this.esp === 'lobo' && this.bando?.length === 3 ? 1.2 : 1) * (this.carga ? 1.3 : 1), this, E.dano > 20 || this.carga); } else F.G.vila?.mordida?.(a, this); } } if (t > this.golpeFim) { this.golpe = 0; this.cd = t + rr(0.8, 1.9) * (this.furia ? 0.5 : 0.85); this.carga = false; this.lado = R() < 0.5 ? 1 : -1; } }
       else if (d < al + 0.35 && t > this.cd && Math.abs(ang(para - this.yaw)) < 0.7) { this.carga = this.esp !== 'lobo' && this.v > E.corre * 0.6; this.golpe = t + 0.34; this.golpeFim = t + 0.85; this.bateu = false; this.clip = 'ataca'; F.som(this, 0.7); }
       else if (d < 4.6 && t < this.cd && !bicho) { this.rumo = para + (this.lado || 1) * (d < 2.6 ? 2 : 1.45); v = this.esp === 'lobo' ? 4.2 : this.furia ? 3 : 1.6; } else { const q = d > al + 1 ? contorno(this, p, this.rad + 0.2, dt) : p, r = q === p ? para : Math.atan2(q.x - pos.x, q.z - pos.z); this.rumo = this.livre(r, 4) ? r : this.desviar(r); v = E.corre * (d < 3 ? 0.55 : bicho ? 0.96 : this.furia ? 1 : 0.9); }
     } else if (this.estado === 'pasta' && this.rumo !== null) v = this.trote ? this.passo.trota : this.passo.anda * 1.05; else if (this.estado === 'alerta' && this.de) { this.yaw += ang(Math.atan2(this.de.x - pos.x, this.de.z - pos.z) - this.yaw) * Math.min(1, dt * 2) * 0.6; }
@@ -87,7 +87,7 @@ export class Bicho {
 
 export class Fauna {
   constructor(G, touch) { Object.assign(this, { G, lista: [], t: 0, modelos: {}, pelos: {}, pool: new Map(), quadro: 0, homens: [], nCascas: touch ? 4 : 6, noite: false }); }
-  async carregar() { const L = new GLTFLoader(); await Promise.all(Object.keys(ESPECIE).map(async (k) => { this.modelos[k] = await L.loadAsync(`fauna/${k}.glb`); })); this.povoar(); return this; }
+  async carregar() { const L = new GLTFLoader(); await comReserva(Object.keys(ESPECIE), async (k) => { this.modelos[k] = await L.loadAsync(`fauna/${k}.glb`); }, this.modelos); this.povoar(); return this; }
   ritmo(e) { const x = this.modelos[e].asset.extras, a = 2 * x.passo.A / (0.64 * x.passo.T), c = 2 * x.galope.A / (0.32 * x.galope.T); return { anda: a, trota: Math.sqrt(a * c), corre: c }; }
   povoar() {
     for (const I of ILHAS) for (const G of VIDA[I.id]) { let x, z, k = 0; const S = [I.vila, ...(I.planos || [])]; do { x = I.x + rr(-165, 165); z = I.z + rr(-165, 165); k++; } while (k < 500 && (soloAt(x, z) < 2.6 || soloAt(x, z) > (I.id === 'vetrheim' ? 34 : 26) || slopeAt(x, z) > 0.45 || dirtAt(x, z) > 0.3 || (I.id === 'hrafnvik' && z > 60) || S.some((s) => Math.hypot(x - I.x - s.x, z - I.z - s.z) < 42) || this.lista.some((b) => ['lobo', 'urso'].includes(b.esp) !== ['lobo', 'urso'].includes(G[0]) && Math.hypot(b.x0 - x, b.z0 - z) < 30))); const bando = []; for (let i = 0; i < G.length; i += 2) for (let n = 0; n < G[i + 1]; n++) { const b = new Bicho(this, G[i], x + rr(-4, 4), z + rr(-4, 4), bando); b.branco = I.id === 'vetrheim' && !!BRANCO[G[i]]; b.ilha = I.id; b.cx = x; b.cz = z; bando.push(b); this.lista.push(b); } }
@@ -99,11 +99,11 @@ export class Fauna {
   golpe(pl, c) { let n = 0; for (const b of this.lista) { if (!b.alive || b.dist > 9) continue; const E = b.E, s = Math.sin(b.yaw), k = Math.cos(b.yaw), l = Math.max(-1, Math.min(1, ((pl.pos.x - b.pos.x) * s + (pl.pos.z - b.pos.z) * k) / E.comp)) * E.comp * 0.8, dx = b.pos.x + s * l - pl.pos.x, dz = b.pos.z + k * l - pl.pos.z, d = Math.hypot(dx, dz) - E.larg * 0.7; /* o ponto do corpo mais perto de você */ if ((d < 1.9 + (pl.ars?.alc || 0) + (c.alc || 0) && (d < 0.4 || Math.abs(ang(Math.atan2(dx, dz) - pl.yaw)) < (c.arco || 1.1)) || c.area && d < c.area) && Math.abs(b.pos.y - pl.pos.y) < 1.8 && !muro(pl.pos, b.pos)) { b.hurt(pl.dmg * (pl.fio > 0 ? 1.15 : 1) * c.dmg, pl.combo === 2); n++; } } return n; }
   corpo(p) { let m = null, md = 2.1; for (const b of this.lista) if (!b.alive && !b.pilhado && b.dist < 6) { const d = dist(b, p); if (d < md) { md = d; m = b; } } return m; }
   atualizar(dt, camera) {
-    this.t += dt; this.quadro++; const c = camera.position, G = this.G; this.noite = (G.hora || 0) > 2.3; this.homens = (G.vila?.npcs || []).filter((n) => n.cacador && n.fase !== 'caido'); let i = 0;
+    this.t += dt; this.quadro++; const c = camera.position, G = this.G; this.noite = (G.hora || 0) > 2.3; this.homens = (G.vila?.npcs || []).filter((n) => n.cacador && n.fase !== 'caido'); let i = 0, novos = 0; // no máximo um corpo novo por quadro
     for (const b of this.lista) {
       i++; const d = Math.hypot(b.pos.x - c.x, b.pos.z - c.z); if (d > 430) { if (b.vis) this.guardar(b); continue; } if (b.sumiu) { if (b.vis) this.guardar(b); if (this.t - b.fimT > 260 && d > 110) { b.x0 = b.cx + rr(-15, 15); b.z0 = b.cz + rr(-15, 15); if (soloAt(b.x0, b.z0) > 1.5) b.nascer(b.x0, b.z0); } continue; }
       if ((this.quadro + i) % (d < 60 ? 9 : 24) === 0) b.pensar(); if (d < 170) b.mover(dt); else if ((this.quadro + i) % 8 === 0) b.mover(Math.min(0.2, dt * 8));
-      if (d < 150 && !b.vis) { const k = b.esp + (b.branco ? 'B' : ''); b.vis = this.pool.get(k)?.pop() || new Visual(this, b.esp, b.branco); b.vis.cur = null; b.vis.mx.stopAllAction(); G.scene.add(b.vis.o); } else if (d > 165 && b.vis) this.guardar(b); if (b.vis) b.desenhar(dt, Math.hypot(d, b.pos.y - c.y));
+      if (d < 150 && !b.vis && (this.pool.get(b.esp + (b.branco ? 'B' : ''))?.length || !novos++)) { const k = b.esp + (b.branco ? 'B' : ''); b.vis = this.pool.get(k)?.pop() || new Visual(this, b.esp, b.branco); b.vis.cur = null; b.vis.mx.stopAllAction(); G.scene.add(b.vis.o); } else if (d > 165 && b.vis) this.guardar(b); if (b.vis) b.desenhar(dt, Math.hypot(d, b.pos.y - c.y));
     }
   }
   guardar(b) { const k = b.esp + (b.branco ? 'B' : ''); b.vis.o.removeFromParent(); (this.pool.get(k) || this.pool.set(k, []).get(k)).push(b.vis); b.vis = null; }

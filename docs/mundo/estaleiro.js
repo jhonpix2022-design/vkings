@@ -25,7 +25,7 @@ export function itensEstaleiro(M, reino, mult) { // lista do painel do marceneir
   if (at) {
     if (N.casco < N.max - 1 || N.afundando) por(`Consertar o ${at.nome}`, `casco em ${Math.round(N.casco / N.max * 100)}%`, -Math.max(5, Math.round((N.max - N.casco) * 0.35)), () => { N.casco = N.max; });
     if (b.casco < 190) por('Reforçar o casco', 'vale para todos os seus navios', -(b.casco > 130 ? 150 : b.casco > 100 ? 110 : 70), () => { b.casco += 30; F.medidas(); N.casco = N.max; }); if (b.vela < 2) por('Vela maior', 'vale para todos os seus navios', b.vela ? -140 : -80, () => { b.vela++; F.medidas(); });
-    if (b.navios.length > 1) por(`Vender o ${at.nome}`, 'o marceneiro paga metade', Math.round(MODELOS[at.m].ouro * 0.5), () => { b.navios.splice(b.navio, 1); b.navio = b.navios.length - 1; F.trocar(reino); });
+    if (b.navios.length > 1) por(`Vender o ${at.nome}`, 'o marceneiro paga metade', Math.round(MODELOS[at.m].ouro * 0.5), () => { b.ouro += Math.round(MODELOS[at.m].ouro * 0.5); b.navios.splice(b.navio, 1); b.navio = b.navios.length - 1; F.trocar(reino); });
   }
   return L;
 }
